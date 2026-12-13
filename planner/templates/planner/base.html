@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'planner/app.css' %}?v=5">
+  <link rel="stylesheet" href="{% static 'planner/app.css' %}?v=6">
 </head>
 <body>
   {% if user.is_authenticated %}
@@ -25,8 +25,8 @@
         <a href="{% url 'dairy' %}" {% if request.resolver_match.url_name == "dairy" or request.resolver_match.url_name == "dairy_product" %}class="active"{% endif %}>Dairy</a>
         <a href="{% url 'bakery' %}" {% if request.resolver_match.url_name == "bakery" or request.resolver_match.url_name == "bakery_product" %}class="active"{% endif %}>Bakery</a>
         <a href="{% url 'calendar' %}" {% if request.resolver_match.url_name == "calendar" %}class="active"{% endif %}>Holidays</a>
-        <a href="{% url 'data' %}" {% if request.resolver_match.url_name == "data" %}class="active"{% endif %}>Sales data</a>
         <a href="{% url 'roadmap' %}" {% if request.resolver_match.url_name == "roadmap" %}class="active"{% endif %}>What's next</a>
+        <a href="{% url 'datasets' %}" {% if request.resolver_match.url_name == "datasets" %}class="active"{% endif %}>Datasets</a>
       </nav>
       <div class="sidebar-foot">
         <div class="workspace-chip">

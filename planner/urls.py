@@ -24,6 +24,7 @@ urlpatterns = [
     path("recommendations/<int:pk>/accept/", views.accept_recommendation, name="accept"),
     path("calendar/", views.calendar_page, name="calendar"),
     path("next/", views.roadmap, name="roadmap"),
+    path("datasets/", views.datasets_page, name="datasets"),
     path("data/", views.data_page, name="data"),
     path("data/upload/", views.upload_sales, name="upload"),
     path("data/demo/", views.load_demo_view, name="load_demo"),

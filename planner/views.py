@@ -128,8 +128,8 @@ def signup(request):
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
-        messages.success(request, "Account created. Load the demo store or upload a sales file.")
-        return redirect("data")
+        messages.success(request, "Account created. Open Forecasting or Datasets to get started.")
+        return redirect("dashboard")
     return render(request, "planner/signup.html", {"form": form})
 
 
@@ -598,26 +598,76 @@ def calendar_page(request):
 
 @login_required
 def data_page(request):
-    company = request.user.company
-    sales = Sale.objects.filter(product__company=company, product__catalogue="nara")
-    span = sales.aggregate(first=Min("date"), last=Max("date"), units=Sum("quantity"))
-    catalogue = company.products.filter(catalogue="nara").annotate(
-        sold=Sum("sales__quantity"),
-        first_sale=Min("sales__date"),
-        last_sale=Max("sales__date"),
-    ).order_by("name")
-    return render(
-        request,
-        "planner/data.html",
-        {
-            "form": UploadForm(),
-            "run": company.forecast_runs.filter(catalogue="nara").first(),
-            "product_count": company.products.filter(catalogue="nara").count(),
-            "sale_count": sales.count(),
-            "span": span,
-            "catalogue": catalogue,
-        },
-    )
+    return redirect("datasets")
+
+
+@login_required
+def datasets_page(request):
+    from pathlib import Path
+
+    from django.conf import settings
+
+    folder = Path(settings.BASE_DIR) / "planner" / "static" / "planner" / "datasets"
+
+    def pack(key, title, blurb, products, train, test, filename):
+        path = folder / filename
+        size = "—"
+        available = path.exists()
+        if available:
+            mb = path.stat().st_size / (1024 * 1024)
+            size = f"{mb:.2f} MB" if mb >= 0.1 else f"{path.stat().st_size / 1024:.0f} KB"
+        return {
+            "key": key,
+            "title": title,
+            "blurb": blurb,
+            "products": products,
+            "train": train,
+            "test": test,
+            "size": size,
+            "static_path": f"planner/datasets/{filename}",
+            "available": available,
+            "version": int(path.stat().st_mtime) if available else 0,
+        }
+
+    datasets = [
+        pack(
+            "nara",
+            "1. Forecasting · Nara clothing",
+            "Synthetic / demo clothing daily sales used on the Forecasting page.",
+            "10 products",
+            "About 22 months of daily sales in the demo store",
+            "Hidden 28-day holdout for model comparison",
+            "nara_forecasting.zip",
+        ),
+        pack(
+            "walmart",
+            "2. Walmart · M5 California",
+            "Nine real product series from Walmart M5 store CA_2, plus evaluation scores.",
+            "9 products",
+            "365 days · 29 Mar 2015 → 27 Mar 2016",
+            "28 days · 28 Mar 2016 → 24 Apr 2016",
+            "walmart_m5.zip",
+        ),
+        pack(
+            "dairy",
+            "3. Dairy · MEVGAL",
+            "Seven real dairy product files (Zenodo) plus scores and the app training window CSV.",
+            "7 products",
+            "365 days · 4 Dec 2021 → 3 Dec 2022",
+            "28 days · 4 Dec 2022 → 31 Dec 2022",
+            "dairy_mevgal.zip",
+        ),
+        pack(
+            "bakery",
+            "4. Bakery · French bakery",
+            "Real boulangerie ticket log (full CSV) plus the eight-product window used in Calendra.",
+            "8 products (from full ticket file)",
+            "365 days · 3 Sep 2021 → 2 Sep 2022",
+            "28 days · 3 Sep 2022 → 30 Sep 2022",
+            "bakery_french.zip",
+        ),
+    ]
+    return render(request, "planner/datasets.html", {"datasets": datasets})
 
 
 @login_required
@@ -628,20 +678,20 @@ def upload_sales(request):
             result = import_sales(request.user.company, form.cleaned_data["sales_file"])
         except ValueError as exc:
             messages.error(request, str(exc))
-            return redirect("data")
+            return redirect("datasets")
         messages.success(
             request,
             f"Imported {result['sales']} sales rows and {result['products']} new products. Rebuild the forecast.",
         )
     else:
         messages.error(request, "Choose a CSV or Excel file.")
-    return redirect("data")
+    return redirect("datasets")
 
 
 @login_required
 def load_demo_view(request):
     if request.method != "POST":
-        return redirect("data")
+        return redirect("datasets")
     company = request.user.company
     company.name = "Nara Studio"
     company.city = "Mumbai"
@@ -659,7 +709,7 @@ def run_forecast_view(request):
         rebuild_forecast(request.user.company)
     except ValueError as exc:
         messages.error(request, str(exc))
-        return redirect("data")
+        return redirect("datasets")
     messages.success(request, "Forecast rebuilt from the latest sales and calendar.")
     return redirect("dashboard")
 

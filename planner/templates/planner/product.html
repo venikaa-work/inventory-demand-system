@@ -4,7 +4,7 @@
 {% if not expanded %}
   <section class="card empty">
     <h2>This product has no forecast yet</h2>
-    <a class="primary button-link" href="{% url 'data' %}">Build it from the sales page</a>
+    <a class="primary button-link" href="{% url 'datasets' %}">Open datasets</a>
   </section>
 {% else %}
   {% include "planner/includes/forecast_board.html" %}

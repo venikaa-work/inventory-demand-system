@@ -1,0 +1,34 @@
+{% extends "planner/base.html" %}
+{% load static humanize %}
+{% block title %}Datasets · Calendra{% endblock %}
+{% block content %}
+<section class="board">
+  <p class="crumb">Tools <span>›</span> Datasets</p>
+  <header class="sheet cal-head">
+    <div>
+      <h1>Datasets</h1>
+      <p class="lede">Download the four catalogues used in Calendra. Each zip has a short README with the train and test windows.</p>
+    </div>
+  </header>
+
+  <div class="dataset-grid">
+    {% for set in datasets %}
+    <article class="sheet dataset-card">
+      <h2>{{ set.title }}</h2>
+      <p>{{ set.blurb }}</p>
+      <ul class="plain-list dataset-meta">
+        <li><strong>Products:</strong> {{ set.products }}</li>
+        <li><strong>Train:</strong> {{ set.train }}</li>
+        <li><strong>Test:</strong> {{ set.test }}</li>
+        <li><strong>Size:</strong> {{ set.size }}</li>
+      </ul>
+      {% if set.available %}
+        <a class="primary button-link" href="{% static set.static_path %}?v={{ set.version }}" download>Download zip</a>
+      {% else %}
+        <p class="hint">Zip not found in static files yet.</p>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
