@@ -28,7 +28,8 @@
           <div class="calc">
             {% if sales_only %}
             <h2>All products</h2>
-            <p class="lede">365 train days → 28 unseen test days. Models scored separately. Chart = <strong>{{ run.chosen_model }}</strong>. Prefer Fair WAPE when a model fails some products. P90 is a buffer benchmark, not expected sales.</p>
+            <p class="lede">365 train days → 28 unseen test days{% if eval_test_period %} (test {{ eval_test_period }}){% endif %}. Models scored separately. Chart = <strong>{{ run.chosen_model }}</strong>. Prefer Fair WAPE when a model fails some products. P90 is a buffer benchmark, not expected sales.</p>
+            {% if alignment_note %}<p class="hint">{{ alignment_note }}</p>{% endif %}
             {% if selection_note %}<p class="hint">{{ selection_note }}</p>{% endif %}
             {% if wape_chart.labels %}
             <div class="wape-chart-wrap">

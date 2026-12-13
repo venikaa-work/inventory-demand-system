@@ -79,6 +79,10 @@ def _load_all():
     return {article: _fill_daily(series) for article, series in buckets.items()}
 
 
+def _common_evaluation_end(series_by_article):
+    return min(series_by_article[spec["article"]][-1][0] for spec in CATALOG)
+
+
 def _window(series):
     if len(series) < TRAIN_DAYS + HOLDOUT_DAYS:
         raise ValueError("A bakery article does not cover one year plus a 28-day test.")
@@ -87,10 +91,13 @@ def _window(series):
 
 def evaluate():
     series_by_article = _load_all()
+    aligned_end = _common_evaluation_end(series_by_article)
     products = []
     for spec in CATALOG:
         print(f"Scoring bakery: {spec['name']}", flush=True)
         window = _window(series_by_article[spec["article"]])
+        if window[-1][0] != aligned_end:
+            raise ValueError(f"Bakery test window misaligned for {spec['name']}.")
         dates = [day for day, _ in window]
         values = [qty for _, qty in window]
         models, _actual = _score_series(values, dates, events=[])
@@ -119,6 +126,11 @@ def evaluate():
         "test_end": ref[-1][0].isoformat(),
         "horizon_days": HOLDOUT_DAYS,
         "as_of": AS_OF.isoformat(),
+        "evaluation_end": aligned_end.isoformat(),
+        "alignment_note": (
+            "All eight articles share the same series end (2022-09-30); "
+            "each uses the last 393 days, so the 28-day test window matches across products."
+        ),
         "leakage_notes": [
             "Each model is fit only on the 365 days before the test window.",
             "The 28 test days use the model's own earlier predictions as lags where needed, not the true test sales.",

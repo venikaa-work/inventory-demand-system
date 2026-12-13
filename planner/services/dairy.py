@@ -93,10 +93,26 @@ def _read_product(code):
     return filled
 
 
-def _window(series):
+def _common_evaluation_end():
+    """Last calendar day usable for every product (shortest series in the catalogue)."""
+    return min(_read_product(spec["code"])[-1][0] for spec in CATALOG)
+
+
+def _through(series, end_day):
+    return [(day, qty) for day, qty in series if day <= end_day]
+
+
+def _window(series, *, end_day=None):
+    if end_day is not None:
+        series = _through(series, end_day)
     if len(series) < TRAIN_DAYS + HOLDOUT_DAYS:
         raise ValueError("A dairy product does not cover one year plus a 28-day test.")
     return series[-(TRAIN_DAYS + HOLDOUT_DAYS) :]
+
+
+def _evaluation_window(full):
+    """Same 28-day test calendar for all seven products (shop-level WAPE is comparable)."""
+    return _window(full, end_day=_common_evaluation_end())
 
 
 def evaluate():
@@ -104,7 +120,7 @@ def evaluate():
     for spec in CATALOG:
         print(f"Scoring dairy product {spec['code']}: {spec['name']}", flush=True)
         full = _read_product(spec["code"])
-        window = _window(full)
+        window = _evaluation_window(full)
         dates = [day for day, _ in window]
         values = [qty for _, qty in window]
         models, _actual = _score_series(values, dates, events=[])
@@ -122,8 +138,8 @@ def evaluate():
                 "models": models,
             }
         )
-    # Report the product-1 window dates; each product uses its own last 393 days.
-    ref = _window(_read_product(1))
+    aligned_end = _common_evaluation_end()
+    ref = _evaluation_window(_read_product(1))
     payload = {
         "source": "MEVGAL Dairy Supply Chain Sales Dataset (Zenodo 7853252)",
         "files": ["Product_Sales_Dataset.zip"],
@@ -135,6 +151,12 @@ def evaluate():
         "horizon_days": HOLDOUT_DAYS,
         "as_of": AS_OF.isoformat(),
         "name_note": "Display names are stand-ins. The source publishes anonymised product 1–7 only.",
+        "evaluation_end": aligned_end.isoformat(),
+        "alignment_note": (
+            "Product 5 (Vanilla yogurt) stops on 2022-10-05 in the source file. "
+            "All seven products are evaluated on the same last 393 days ending that date "
+            "so shop-level WAPE sums the same calendar test window."
+        ),
         "leakage_notes": [
             "Each model is fit only on the 365 days before the test window.",
             "The 28 test days use the model's own earlier predictions as lags where needed, not the true test sales.",
@@ -166,7 +188,7 @@ def load_dairy_catalog(company):
         created = []
         series_by_sku = {}
         for spec in CATALOG:
-            full = _window(_read_product(spec["code"]))
+            full = _evaluation_window(_read_product(spec["code"]))
             # No true shelf count in this file. Keep 0 so the UI stays sales-only.
             created.append(
                 Product(

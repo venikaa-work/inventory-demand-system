@@ -12,7 +12,8 @@ Clothing (Nara) is a separate catalogue and is not covered here.
 
 | Red flag | Resolution |
 |---|---|
-| Forecast tab ≠ Calculation winner | Forecast chart now uses the **evaluation-suite winner** (`force_chosen`). Walmart → SARIMA + holiday calendar; Dairy → Holt-Winters; Bakery → Ridge. |
+| Forecast tab ≠ Calculation winner | Forecast chart uses the **evaluation-suite winner** (`force_chosen`). Walmart → SARIMA + holiday calendar; Dairy → Ridge regression; Bakery → Ridge. |
+| Mixed Dairy test calendars | **Common `evaluation_end`** (2022-10-05); all products re-scored on 2022-09-08 → 2022-10-05. |
 | No train vs test | Calculation tables now show **Train WAPE** (one-step / fitted on the 365-day train window) next to **Test WAPE**. |
 | Selection on the test set | Documented honestly: same 28-day holdout is used for selection and reporting → mild optimism. Separate validation split listed as next step. |
 | Failed models / unequal sold totals | Tables show **Scored / Failed** product counts and names. **Fair WAPE** uses only the product intersection scored by every partially successful model. |
@@ -35,6 +36,18 @@ Daily unit sales per product. Missing calendar days filled with 0.
 | Test holdout | next 28 days | Unseen while fitting; used to score |
 
 No random shuffle. Future days never enter training.
+
+### 1.2.1 Calendar alignment (Dairy & Bakery)
+
+Shop-level volume WAPE only compares products on the **same calendar test days**.
+
+| Shop | Alignment | Test window (all products) |
+|---|---|---|
+| **Bakery** | All eight articles end on **2022-09-30**; each uses its last 393 days → already aligned. | 2022-09-03 → 2022-09-30 |
+| **Dairy** | **Product 5 (Vanilla)** stops on **2022-10-05** in the source file; six others run through 2022-12-31. Per-product “last 393 days” mixed two different test calendars. | **Fixed:** `evaluation_end = min(last date per product)` → all seven use 393 days ending **2022-10-05** → test **2022-09-08 → 2022-10-05** |
+| **Walmart** | M5 CA_2 items share the same daily grid in the evaluation JSON. | 2016-03-28 → 2016-04-24 |
+
+**Viva line:** “We verified product end dates. Bakery was aligned. Dairy needed a common evaluation end because product 5 stopped early; we re-scored on that shared window so shop WAPE is comparable.”
 
 ### 1.3 Leakage controls
 - Fit on train only.
@@ -79,7 +92,7 @@ The same 28-day window is used to (1) pick the winner and (2) report its WAPE. T
 | Shop | Evaluation winner (= Forecast chart) | Test volume WAPE |
 |---|---|---:|
 | Walmart | **SARIMA + holiday calendar** | 56.93% |
-| Dairy | **Holt-Winters** | 22.21% |
+| Dairy | **Ridge regression** | 14.72% |
 | Bakery | **Ridge regression** | 19.83% |
 
 ---
@@ -97,15 +110,15 @@ Mean train WAPE vs volume-weighted test WAPE (after refresh):
 | SARIMA + holiday | 76.34 | **56.93** | Winner |
 | Seasonal naive | 93.04 | 93.26 | Weak baseline here |
 
-### Dairy
+### Dairy (aligned window 2022-09-08 → 2022-10-05)
 | Model | Train WAPE | Test WAPE | Reading |
 |---|---:|---:|---|
-| Holt-Winters | 23.53 | **22.21** | Train ≈ test → reasonable generalization (**winner**) |
-| Ridge | 22.98 | 23.88 | Close |
-| XGBoost | **15.03** | 23.74 | Train much lower → **possible mild overfitting** |
-| Seasonal naive | 30.10 | 27.32 | Simple weekly copy; beaten by Holt/Ridge |
-| SARIMA + holiday | — | — | Failed all 7 (no calendar variation) |
-| SARIMA weekly | 23.70 | 22.75 | Failed 1 product (Berry yogurt, LU error) — use Fair WAPE |
+| Ridge | 23.47 | **14.72** | Winner on aligned holdout |
+| Holt-Winters | 23.45 | 17.67 | Close; train ≈ test → stable statistical model |
+| XGBoost | **15.12** | 17.66 | Train below test → mild overfitting diagnostic (not proof) |
+| Seasonal naive | 30.48 | 20.02 | Weekly-copy baseline |
+| SARIMA + holiday | — | — | Failed all 7 (no calendar exog in train window) |
+| SARIMA weekly | 34.32 | 19.74 | Runs; Ridge still wins |
 
 ### Bakery
 | Model | Train WAPE | Test WAPE | Reading |
@@ -117,7 +130,7 @@ Mean train WAPE vs volume-weighted test WAPE (after refresh):
 | Weekday average | — | 77.90 | Weak on this shop |
 
 **How to say this in viva:**  
-“We compare one-step train WAPE with 28-day recursive test WAPE. Holt on Dairy generalizes cleanly. XGBoost shows a train≪test gap on Dairy and Bakery, so we do not treat it as the production chart model there.”
+“We compare one-step train WAPE with 28-day recursive test WAPE. After aligning Dairy to a common calendar window, Ridge wins; Holt is still competitive with train≈test. XGBoost shows train≪test on Dairy and Bakery, so we treat that as an overfitting diagnostic, not the chart model.”
 
 ---
 
@@ -131,10 +144,10 @@ Mean train WAPE vs volume-weighted test WAPE (after refresh):
 
 ### 4.2 Dairy (MEVGAL Zenodo)
 - 7 anonymised yogurt-line products (display names are stand-ins).
-- Train 2021-12-04 → 2022-12-03; test 2022-12-04 → 2022-12-31; `as_of` 2023-01-01.
-- Best: **Holt-Winters 22.21%** (Fair WAPE 21.27% on the common product set).
-- SARIMA + holiday fails all 7 (documented).
-- SARIMA weekly fails Berry yogurt (LU decomposition) → sold total differs; Fair WAPE is the comparable column.
+- **Aligned evaluation:** train 2021-09-08 → 2022-09-07; test 2022-09-08 → 2022-10-05 (`evaluation_end` driven by product 5’s last sale); `as_of` 2023-01-01 for forward chart.
+- Best: **Ridge regression 14.72%** volume-weighted test WAPE (all 7 products scored).
+- SARIMA + holiday fails all 7 (calendar regressors have no variation in the training window — not “SARIMA is unsuitable”).
+- Earlier December test window mixed calendars; fixed before reporting shop-level WAPE.
 
 ### 4.3 Bakery (French bakery tickets)
 - 8 high-volume articles aggregated to daily units.
@@ -175,7 +188,7 @@ Clothing (Nara) remains the shop with genuine on-hand / reorder UI.
 
 - Past ~90 days: actual sold (noisy).
 - From `as_of`: forward forecast from the **evaluation winner**.
-- Dairy now uses **Holt-Winters** on the chart (not Ridge).
+- Dairy uses **Ridge regression** (evaluation winner after aligned re-score).
 - Walmart uses **SARIMA + holiday calendar**.
 - Bakery uses **Ridge**.
 
@@ -236,6 +249,9 @@ In `model_suite._seasonal_naive`:
 
 So once inside the 28-day horizon, day 8 uses the model’s own day-1 forecast as the lag, not the true test sale. No accidental access to future actual sales.
 
+### Check 4 — Nine approaches, eight forecasters
+Present as **eight forecasting methods** (baselines, statistical, ML) plus **90-day P90** as a percentile demand-buffer benchmark, not a ninth ML model.
+
 ### Check 3 — Train vs test metric definitions
 **Same WAPE formula; different prediction procedures (intentionally).**  
 
@@ -254,7 +270,18 @@ So train vs test is a fair **overfitting screen**, but train is not a multi-step
 
 ---
 
-## 12. Next-step improvements (if time)
+## 12. Final sanity checks (Dec 2026)
+
+| Check | Result |
+|---|---|
+| JSON / DB / Forecast tab Dairy winner | **Ridge regression**; test vol. WAPE **14.72%**; `test_start`/`test_end` **2022-09-08 → 2022-10-05**; DB `ForecastRun.chosen_model` matches |
+| Duplicate Dairy rows same product+date | **None** in raw Excel (one row per calendar day per product); loader uses last row if duplicates ever appeared |
+| Bakery `qty <= 0` excluded | **1,295** negative ticket lines dropped (~0.5% of rows); zeros not present in CSV; treats file as net positive sales only (returns not netted into daily totals) |
+| Older Dairy **22.21% Holt** figure | From **misaligned** per-product windows (Dec test for 6 SKUs vs Sep–Oct for product 5); do not cite in slides |
+
+---
+
+## 13. Next-step improvements (if time)
 
 1. True train / validation / test (or rolling-origin) to remove selection bias.  
 2. Prediction intervals from historical forecast errors.  

@@ -64,6 +64,8 @@ def _score_panels(product, result_path, item_id_fn):
         "ca2_models": [],
         "eval_chart_model": None,
         "selection_note": "",
+        "eval_test_period": "",
+        "alignment_note": "",
         "wape_chart": {"labels": [], "values": []},
     }
     if product is None or not result_path.exists():
@@ -99,6 +101,12 @@ def _score_panels(product, result_path, item_id_fn):
             "The Forecast tab uses the evaluation-suite winner (lowest volume-weighted WAPE "
             "among models that scored every product)."
         ),
+        "eval_test_period": (
+            f"{payload['test_start']} to {payload['test_end']}"
+            if payload.get("test_start") and payload.get("test_end")
+            else ""
+        ),
+        "alignment_note": payload.get("alignment_note") or "",
         "wape_chart": {
             "labels": [row["name"] for row in chart_rows],
             "values": [
