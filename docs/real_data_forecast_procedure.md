@@ -220,7 +220,41 @@ Core code: `planner/services/model_suite.py`, `m5_items.py`, `dairy.py`, `bakery
 
 ---
 
-## 11. Next-step improvements (if time)
+## 11. Answers to the three final audit checks
+
+### Check 1 — Model selection bias
+**Yes — still selecting on the same 28-day test set.**  
+`evaluation_winner()` picks the lowest volume-weighted WAPE on that holdout, and `rebuild_forecast(..., force_chosen=winner)` uses that model on the Forecast tab. The winner’s quoted test WAPE is therefore **slightly optimistic**. We acknowledge this in the UI selection note and list a separate validation / rolling-origin split as the proper next step. We have **not** claimed a fully independent final test.
+
+### Check 2 — Seasonal naive leakage
+**Implemented recursively without reading future actuals.**  
+In `model_suite._seasonal_naive`:
+
+1. History is seeded only from the **training** series passed in.  
+2. For each forecast day `t`, the prediction is `history[t-7]` (or 0 if missing).  
+3. That prediction is written into `history[t]` before the next step.  
+
+So once inside the 28-day horizon, day 8 uses the model’s own day-1 forecast as the lag, not the true test sale. No accidental access to future actual sales.
+
+### Check 3 — Train vs test metric definitions
+**Same WAPE formula; different prediction procedures (intentionally).**  
+
+Shared metric (`score_window`):  
+\[
+\mathrm{WAPE} = 100 \times \sum |forecast - actual| \;/\; \sum actual
+\]  
+MAE / RMSE use the same absolute / squared errors.
+
+| Block | How predictions are built |
+|---|---|
+| **Train WAPE** | In-sample: Ridge/XGBoost one-step with **true** lags on training days; Holt/SARIMA/ARIMA use **fitted values**; Seasonal naive uses `y_{t-7}` inside train. |
+| **Test WAPE** | Out-of-sample: 28-day **recursive** forecast from the train origin (own preds as lags). |
+
+So train vs test is a fair **overfitting screen**, but train is not a multi-step walk-forward validation. A held-out validation period would be stronger evidence of generalization — documented as a next step.
+
+---
+
+## 12. Next-step improvements (if time)
 
 1. True train / validation / test (or rolling-origin) to remove selection bias.  
 2. Prediction intervals from historical forecast errors.  

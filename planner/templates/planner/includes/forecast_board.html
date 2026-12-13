@@ -28,7 +28,7 @@
           <div class="calc">
             {% if sales_only %}
             <h2>All products</h2>
-            <p class="lede">Chronological holdout: 365 train days, then 28 unseen test days. Each model is scored alone (not stacked). The Forecast chart uses <strong>{{ run.chosen_model }}</strong>{% if eval_chart_model %}, the evaluation-suite winner{% endif %}. Volume WAPE on partial product sets is not comparable — use Fair WAPE when present. 90-day P90 is a percentile demand-buffer benchmark for conservative planning, not an expected-sales point forecast.</p>
+            <p class="lede">365 train days → 28 unseen test days. Models scored separately. Chart = <strong>{{ run.chosen_model }}</strong>. Prefer Fair WAPE when a model fails some products. P90 is a buffer benchmark, not expected sales.</p>
             {% if selection_note %}<p class="hint">{{ selection_note }}</p>{% endif %}
             {% if wape_chart.labels %}
             <div class="wape-chart-wrap">
@@ -199,22 +199,19 @@
         {% else %}
           <div class="forecast-grid">
             <div class="forecast-main">
-              <div class="forecast-kpis">
+              <div class="forecast-kpis{% if sales_only %} forecast-kpis-sales{% endif %}">
                 {% if sales_only %}
                   <div>
                     <p>Sold · last 30 days</p>
                     <strong>{{ expanded.last_30|intcomma }}</strong>
-                    <span>units from the sales file</span>
                   </div>
                   <div>
-                    <p>Expected sales · next 30 days</p>
+                    <p>Expected · next 30 days</p>
                     <strong class="good">{{ expanded.expected|intcomma }}</strong>
-                    <span>units</span>
                   </div>
                   <div>
-                    <p>Compared with the previous 30 days</p>
+                    <p>vs previous 30 days</p>
                     <strong>{% if expanded.change == None %}—{% else %}{% if expanded.change > 0 %}+{% endif %}{{ expanded.change }}%{% endif %}</strong>
-                    <span>{% if expanded.change == None %}not enough history{% elif expanded.change > 0 %}higher than the last 30 days{% elif expanded.change < 0 %}lower than the last 30 days{% else %}same as the last 30 days{% endif %}</span>
                   </div>
                 {% else %}
                   <div>
@@ -237,26 +234,24 @@
               {% include "planner/includes/chart.html" %}
               <p class="legend-note"><span class="swatch past"></span> {% if shop == "real" %}Bottles sold{% else %}Past 90 days{% endif %} <span class="swatch next"></span> {% if shop == "real" %}Predicted{% else %}Next 30 days{% endif %}</p>
             </div>
-            <aside class="restock">
+            <aside class="restock{% if sales_only %} restock-sales{% endif %}">
               {% if sales_only %}
-                <h2>Next 30 days</h2>
-                <p>Forecast of units sold. The chart uses <strong>{{ run.chosen_model }}</strong> (evaluation winner).</p>
-                <div class="money">
-                  <div><p>Expected units</p><strong>{{ expanded.expected|intcomma }}</strong></div>
-                  <div><p>Sales value</p><strong>{{ currency }}{{ expanded.potential|floatformat:0|intcomma }}</strong></div>
+                <div class="restock-top">
+                  <h2>Plan</h2>
+                  <p class="model-chip">{{ run.chosen_model }}</p>
                 </div>
-                <p class="hint">{{ expanded.expected }} units × {{ currency }}{{ expanded.price|floatformat:2 }}. This is sales value, not profit. {% if shop == "dairy" or shop == "bakery" %}Unit prices are approximate; the source is units sold.{% else %}Last published price.{% endif %}</p>
-                <h2>Inventory planning (assumptions)</h2>
-                <p class="hint">This shop is sales-only — there is no published shelf count. The numbers below are configurable planning assumptions, not stock from the dataset.</p>
-                <div class="money">
-                  <div><p>Assumed on hand</p><strong>{{ inventory.assumed_on_hand|intcomma }}</strong></div>
-                  <div><p>Lead time</p><strong>{{ inventory.lead_time_days }} days</strong></div>
-                  <div><p>Lead-time demand</p><strong>{{ inventory.lead_demand|intcomma }}</strong></div>
-                  <div><p>Safety stock</p><strong>{{ inventory.safety_stock|intcomma }}</strong></div>
-                  <div><p>Reorder point</p><strong>{{ inventory.reorder_point|intcomma }}</strong></div>
-                  <div><p>Suggested order</p><strong>{{ inventory.reorder_qty|intcomma }}</strong></div>
-                </div>
-                <p class="hint">ROP = lead-time demand + safety stock ({{ inventory.safety_pct }}% of lead-time demand). Order = max(0, ROP − assumed on hand).</p>
+                <p class="hint quiet">Chart model = evaluation winner. Sales only — no real shelf count.</p>
+                <dl class="plan-facts">
+                  <div><dt>Expected · 30d</dt><dd>{{ expanded.expected|intcomma }}</dd></div>
+                  <div><dt>Sales value</dt><dd>{{ currency }}{{ expanded.potential|floatformat:0|intcomma }}</dd></div>
+                  <div><dt>Assumed on hand</dt><dd>{{ inventory.assumed_on_hand|intcomma }}</dd></div>
+                  <div><dt>Lead time</dt><dd>{{ inventory.lead_time_days }}d</dd></div>
+                  <div><dt>Lead demand</dt><dd>{{ inventory.lead_demand|intcomma }}</dd></div>
+                  <div><dt>Safety stock</dt><dd>{{ inventory.safety_stock|intcomma }}</dd></div>
+                  <div><dt>Reorder point</dt><dd>{{ inventory.reorder_point|intcomma }}</dd></div>
+                  <div><dt>Suggested order</dt><dd>{{ inventory.reorder_qty|intcomma }}</dd></div>
+                </dl>
+                <p class="hint quiet">Assumptions: on hand ≈ half of next-30 expected; safety = {{ inventory.safety_pct }}% of lead demand. Not optimized inventory science.</p>
               {% elif expanded.recommendation %}
               <div class="restock-top">
                 <h2>Restock plan</h2>

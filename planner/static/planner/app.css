@@ -209,12 +209,59 @@ input, select {
 .forecast-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; margin: 0.15rem 0 0.2rem; }
 .forecast-kpis p, .money p, .order-label { margin: 0; color: var(--muted); font-size: 0.84rem; }
 .forecast-kpis strong { display: block; margin: 0.12rem 0; font-size: 1.85rem; font-weight: 650; line-height: 1; }
+.forecast-kpis-sales strong {
+  font-size: clamp(1.05rem, 2.1vw, 1.55rem);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
 .forecast-kpis span, .hint, .supplier, .board-foot { color: var(--muted); font-size: 0.84rem; }
 .forecast-kpis .good { color: var(--good); }
-.restock { border-left: 1px solid #f0f1f3; padding-left: 1.15rem; }
+.restock { border-left: 1px solid #f0f1f3; padding-left: 1.15rem; min-width: 0; }
+.restock-sales { max-width: 100%; }
 .restock-top { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6rem; }
 .restock-top h2 { font-size: 1.02rem; margin: 0; }
 .restock-top p, .supplier, .hint { margin: 0.15rem 0; }
+.model-chip {
+  margin: 0;
+  max-width: 58%;
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #374151;
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.hint.quiet { font-size: 0.78rem; line-height: 1.35; }
+.plan-facts {
+  margin: 0.55rem 0 0.45rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem 0.65rem;
+  padding: 0.7rem 0.75rem;
+  background: #f8fafc;
+  border: 1px solid #eef2f7;
+  border-radius: 10px;
+}
+.plan-facts div { min-width: 0; display: grid; gap: 0.12rem; }
+.plan-facts dt {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #9ca3af;
+}
+.plan-facts dd {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: #111827;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
 .units-box {
   display: flex; justify-content: space-between; align-items: center;
   border: 1px solid #e5e7eb; border-radius: 0.7rem; padding: 0.7rem 0.85rem; margin: 0.35rem 0;
