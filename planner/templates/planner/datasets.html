@@ -1,31 +1,39 @@
 {% extends "planner/base.html" %}
-{% load static humanize %}
+{% load static %}
 {% block title %}Datasets · Calendra{% endblock %}
 {% block content %}
-<section class="board">
+<section class="board datasets-page">
   <p class="crumb">Tools <span>›</span> Datasets</p>
-  <header class="sheet cal-head">
+  <header class="sheet datasets-hero">
     <div>
+      <p class="datasets-kicker">Four catalogues</p>
       <h1>Datasets</h1>
-      <p class="lede">Download the four catalogues used in Calendra. Each zip has a short README with the train and test windows.</p>
+      <p class="lede">Everything Calendra trains and scores on. Open a card, download the zip — each pack includes a README with train and test windows. No email of giant folders needed.</p>
     </div>
   </header>
 
   <div class="dataset-grid">
     {% for set in datasets %}
     <article class="sheet dataset-card">
-      <h2>{{ set.title }}</h2>
-      <p>{{ set.blurb }}</p>
-      <ul class="plain-list dataset-meta">
-        <li><strong>Products:</strong> {{ set.products }}</li>
-        <li><strong>Train:</strong> {{ set.train }}</li>
-        <li><strong>Test:</strong> {{ set.test }}</li>
-        <li><strong>Size:</strong> {{ set.size }}</li>
-      </ul>
+      <div class="dataset-card-top">
+        <span class="dataset-index">{{ forloop.counter }}</span>
+        <div>
+          <p class="dataset-shop">{{ set.shop }}</p>
+          <h2>{{ set.title }}</h2>
+        </div>
+      </div>
+      <p class="dataset-blurb">{{ set.blurb }}</p>
+      <dl class="dataset-facts">
+        <div><dt>Products</dt><dd>{{ set.products }}</dd></div>
+        <div><dt>Train</dt><dd>{{ set.train }}</dd></div>
+        <div><dt>Test</dt><dd>{{ set.test }}</dd></div>
+        <div><dt>Pack size</dt><dd>{{ set.size }}</dd></div>
+      </dl>
+      <p class="dataset-contains">{{ set.contains }}</p>
       {% if set.available %}
-        <a class="primary button-link" href="{% static set.static_path %}?v={{ set.version }}" download>Download zip</a>
+        <a class="primary button-link dataset-download" href="{% static set.static_path %}?v={{ set.version }}" download>Download {{ set.filename }}</a>
       {% else %}
-        <p class="hint">Zip not found in static files yet.</p>
+        <p class="hint">Zip not found yet. Ask to regenerate the static packs.</p>
       {% endif %}
     </article>
     {% endfor %}

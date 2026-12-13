@@ -609,7 +609,7 @@ def datasets_page(request):
 
     folder = Path(settings.BASE_DIR) / "planner" / "static" / "planner" / "datasets"
 
-    def pack(key, title, blurb, products, train, test, filename):
+    def pack(key, shop, title, blurb, products, train, test, filename, contains):
         path = folder / filename
         size = "—"
         available = path.exists()
@@ -618,12 +618,15 @@ def datasets_page(request):
             size = f"{mb:.2f} MB" if mb >= 0.1 else f"{path.stat().st_size / 1024:.0f} KB"
         return {
             "key": key,
+            "shop": shop,
             "title": title,
             "blurb": blurb,
             "products": products,
             "train": train,
             "test": test,
             "size": size,
+            "contains": contains,
+            "filename": filename,
             "static_path": f"planner/datasets/{filename}",
             "available": available,
             "version": int(path.stat().st_mtime) if available else 0,
@@ -632,39 +635,47 @@ def datasets_page(request):
     datasets = [
         pack(
             "nara",
-            "1. Forecasting · Nara clothing",
+            "Forecasting",
+            "Nara clothing",
             "Synthetic / demo clothing daily sales used on the Forecasting page.",
             "10 products",
-            "About 22 months of daily sales in the demo store",
-            "Hidden 28-day holdout for model comparison",
+            "About 22 months of daily sales",
+            "Hidden 28-day holdout",
             "nara_forecasting.zip",
+            "Includes daily sales CSV + README.",
         ),
         pack(
             "walmart",
-            "2. Walmart · M5 California",
-            "Nine real product series from Walmart M5 store CA_2, plus evaluation scores.",
+            "Walmart",
+            "M5 California CA_2",
+            "Nine real product series from the public M5 competition store, plus evaluation scores.",
             "9 products",
             "365 days · 29 Mar 2015 → 27 Mar 2016",
-            "28 days · 28 Mar 2016 → 24 Apr 2016",
+            "28 days · 28 Mar → 24 Apr 2016",
             "walmart_m5.zip",
+            "Includes daily sales CSV, score JSON, and README.",
         ),
         pack(
             "dairy",
-            "3. Dairy · MEVGAL",
-            "Seven real dairy product files (Zenodo) plus scores and the app training window CSV.",
-            "7 products",
+            "Dairy",
+            "MEVGAL yogurt line",
+            "Full Zenodo pack: all seven products, three years of Excel each, nested inside one zip.",
+            "7 products × 2020–2022",
             "365 days · 4 Dec 2021 → 3 Dec 2022",
-            "28 days · 4 Dec 2022 → 31 Dec 2022",
+            "28 days · 4 → 31 Dec 2022",
             "dairy_mevgal.zip",
+            "Includes Product_Sales_Dataset.zip (all product folders), scores, app window CSV, README.",
         ),
         pack(
             "bakery",
-            "4. Bakery · French bakery",
-            "Real boulangerie ticket log (full CSV) plus the eight-product window used in Calendra.",
+            "Bakery",
+            "French bakery tickets",
+            "Real boulangerie ticket log plus the eight-product window Calendra scores on.",
             "8 products (from full ticket file)",
             "365 days · 3 Sep 2021 → 2 Sep 2022",
-            "28 days · 3 Sep 2022 → 30 Sep 2022",
+            "28 days · 3 → 30 Sep 2022",
             "bakery_french.zip",
+            "Includes full Bakery sales.csv, scores, app window CSV, README.",
         ),
     ]
     return render(request, "planner/datasets.html", {"datasets": datasets})
