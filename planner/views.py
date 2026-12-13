@@ -17,11 +17,12 @@ from planner.services.demo import load_demo
 from planner.services.forecast import rebuild_forecast, refresh_recommendation
 from planner.services import bakery as bakery_service
 from planner.services import dairy as dairy_service
+from planner.services import pharmacy as pharmacy_service
 from planner.services.m5_items import RESULT_PATH as WALMART_RESULT_PATH
 from planner.services.m5_items import item_id_for_sku as walmart_item_id_for_sku
 from planner.services.upload import import_sales
 
-SALES_ONLY = frozenset({"walmart", "dairy", "bakery"})
+SALES_ONLY = frozenset({"walmart", "dairy", "bakery", "pharmacy"})
 
 
 def _shop_meta(catalogue):
@@ -47,6 +48,14 @@ def _shop_meta(catalogue):
             "date_fmt": "j M Y",
             "product_url_name": "bakery_product",
             "board_url_name": "bakery",
+            "sales_only": True,
+        }
+    if catalogue == "pharmacy":
+        return {
+            "currency": "€",
+            "date_fmt": "j M Y",
+            "product_url_name": "pharmacy_product",
+            "board_url_name": "pharmacy",
             "sales_only": True,
         }
     return {
@@ -126,6 +135,8 @@ def _catalogue_panels(product, catalogue):
         return _score_panels(product, dairy_service.RESULT_PATH, dairy_service.item_id_for_sku)
     if catalogue == "bakery":
         return _score_panels(product, bakery_service.RESULT_PATH, bakery_service.item_id_for_sku)
+    if catalogue == "pharmacy":
+        return _score_panels(product, pharmacy_service.RESULT_PATH, pharmacy_service.item_id_for_sku)
     return {}
 
 
@@ -484,6 +495,16 @@ def bakery_product(request, pk):
     return _render_product_or_board(request, pk, "bakery")
 
 
+@login_required
+def pharmacy_dashboard(request):
+    return _render_forecast(request, "pharmacy")
+
+
+@login_required
+def pharmacy_product(request, pk):
+    return _render_product_or_board(request, pk, "pharmacy")
+
+
 def _render_product_or_board(request, pk, catalogue):
     """Old product ids 404 after a catalogue reload; send people back to the shop list."""
     company = request.user.company
@@ -669,8 +690,8 @@ def datasets_page(request):
             "MEVGAL yogurt line",
             "Full Zenodo pack: all seven products, three years of Excel each, nested inside one zip.",
             "7 products × 2020–2022",
-            "365 days · 4 Dec 2021 → 3 Dec 2022",
-            "28 days · 4 → 31 Dec 2022",
+            "365 days · 8 Sep 2021 → 7 Sep 2022",
+            "28 days · 8 Sep → 5 Oct 2022",
             "dairy_mevgal.zip",
             "Includes Product_Sales_Dataset.zip (all product folders), scores, app window CSV, README.",
         ),
@@ -684,6 +705,17 @@ def datasets_page(request):
             "28 days · 3 → 30 Sep 2022",
             "bakery_french.zip",
             "Includes full Bakery sales.csv, scores, app window CSV, README.",
+        ),
+        pack(
+            "pharmacy",
+            "Pharmacy",
+            "ATC drug-group POS sales",
+            "Six WHO ATC groups from one pharmacy till (2014–2019): high-volume paracetamol, other analgesics, anxiolytics, seasonal antihistamines.",
+            "6 drug groups",
+            "365 days · 11 Sep 2018 → 10 Sep 2019",
+            "28 days · 11 Sep → 8 Oct 2019",
+            "pharmacy_atc.zip",
+            "Includes salesdaily.csv, scores, README.",
         ),
     ]
     return render(request, "planner/datasets.html", {"datasets": datasets})

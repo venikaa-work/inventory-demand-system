@@ -6,6 +6,8 @@
     <p class="crumb">Tools <span>›</span> Dairy</p>
   {% elif shop == "bakery" %}
     <p class="crumb">Tools <span>›</span> Bakery</p>
+  {% elif shop == "pharmacy" %}
+    <p class="crumb">Tools <span>›</span> Pharmacy</p>
   {% elif shop == "real" %}
     <p class="crumb">Tools <span>›</span> Real data</p>
     <p class="source-note">Real bottle sales reported by the State of Iowa. Training is one year, 2 Jan 2023 through 2 Jan 2024. The models then guess February 2024, and those days are compared with bottles that were actually sold. January 3–31 was not used. Dollar prices are approximate. Available units are estimated, because this file has shipments, not a shelf count.</p>
@@ -324,6 +326,6 @@
   {% endfor %}
 
   <p class="board-foot">
-    <span>{% if shop == "walmart" %}Walmart · California. Forecast of units sold. Forecasts can be wrong.{% elif shop == "dairy" %}MEVGAL Dairy · Greece. Forecast of units sold. Forecasts can be wrong.{% elif shop == "bakery" %}French Bakery · France. Forecast of units sold. Forecasts can be wrong.{% else %}Nara Studio · sales and stock from Shopify. Forecasts can be wrong. Please review before buying.{% endif %}</span>
+    <span>{% if shop == "walmart" %}Walmart · California. Forecast of units sold. Forecasts can be wrong.{% elif shop == "dairy" %}MEVGAL Dairy · Greece. Forecast of units sold. Forecasts can be wrong.{% elif shop == "bakery" %}French Bakery · France. Forecast of units sold. Forecasts can be wrong.{% elif shop == "pharmacy" %}Pharmacy · ATC groups. Forecast of units sold. Forecasts can be wrong.{% else %}Nara Studio · sales and stock from Shopify. Forecasts can be wrong. Please review before buying.{% endif %}</span>
   </p>
 </section>

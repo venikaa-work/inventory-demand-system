@@ -1,5 +1,5 @@
 {% extends "planner/base.html" %}
-{% block title %}{% if shop == "walmart" %}Walmart{% elif shop == "dairy" %}Dairy{% elif shop == "bakery" %}Bakery{% else %}Forecasting{% endif %} · Calendra{% endblock %}
+{% block title %}{% if shop == "walmart" %}Walmart{% elif shop == "dairy" %}Dairy{% elif shop == "bakery" %}Bakery{% elif shop == "pharmacy" %}Pharmacy{% else %}Forecasting{% endif %} · Calendra{% endblock %}
 {% block content %}
 {% if not expanded %}
   <section class="card empty">
@@ -12,6 +12,9 @@
       {% elif shop == "bakery" %}
       <h2>Bakery is not loaded</h2>
       <p>This reads the French bakery sales file already saved in the project. Other shops stay as they are.</p>
+      {% elif shop == "pharmacy" %}
+      <h2>Pharmacy is not loaded</h2>
+      <p>This reads the pharmacy ATC daily sales file already saved in the project. Other shops stay as they are.</p>
       {% else %}
       <h2>No products yet</h2>
       <p>Load Nara Studio, or upload a Shopify sales file. The forecast list appears here after that.</p>

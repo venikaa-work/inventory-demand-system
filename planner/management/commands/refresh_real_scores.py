@@ -4,15 +4,16 @@ from django.core.management.base import BaseCommand
 from planner.services.bakery import load_bakery_catalog
 from planner.services.dairy import load_dairy_catalog
 from planner.services.m5_items import rescore_walmart_from_db
+from planner.services.pharmacy import load_pharmacy_catalog
 
 
 class Command(BaseCommand):
-    help = "Rescore Walmart/Dairy/Bakery, align Forecast charts to evaluation winners."
+    help = "Rescore Walmart/Dairy/Bakery/Pharmacy, align Forecast charts to evaluation winners."
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--shop",
-            choices=("walmart", "dairy", "bakery", "all"),
+            choices=("walmart", "dairy", "bakery", "pharmacy", "all"),
             default="all",
         )
 
@@ -38,5 +39,12 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.SUCCESS(
                     f"Bakery chart={run.chosen_model} (eval winner={payload.get('chart_model')})"
+                )
+            )
+        if shop in ("pharmacy", "all"):
+            payload, run = load_pharmacy_catalog(company)
+            self.stdout.write(
+                self.style.SUCCESS(
+                    f"Pharmacy chart={run.chosen_model} (eval winner={payload.get('chart_model')})"
                 )
             )

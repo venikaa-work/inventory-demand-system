@@ -24,6 +24,7 @@
         <a href="{% url 'walmart' %}" {% if request.resolver_match.url_name == "walmart" or request.resolver_match.url_name == "walmart_product" or request.resolver_match.url_name == "m5_items" %}class="active"{% endif %}>Walmart</a>
         <a href="{% url 'dairy' %}" {% if request.resolver_match.url_name == "dairy" or request.resolver_match.url_name == "dairy_product" %}class="active"{% endif %}>Dairy</a>
         <a href="{% url 'bakery' %}" {% if request.resolver_match.url_name == "bakery" or request.resolver_match.url_name == "bakery_product" %}class="active"{% endif %}>Bakery</a>
+        <a href="{% url 'pharmacy' %}" {% if request.resolver_match.url_name == "pharmacy" or request.resolver_match.url_name == "pharmacy_product" %}class="active"{% endif %}>Pharmacy</a>
         <a href="{% url 'calendar' %}" {% if request.resolver_match.url_name == "calendar" %}class="active"{% endif %}>Holidays</a>
         <a href="{% url 'roadmap' %}" {% if request.resolver_match.url_name == "roadmap" %}class="active"{% endif %}>What's next</a>
         <a href="{% url 'datasets' %}" {% if request.resolver_match.url_name == "datasets" %}class="active"{% endif %}>Datasets</a>
@@ -47,6 +48,12 @@
           <div>
             <p>French Bakery</p>
             <small>France · products</small>
+          </div>
+          {% elif request.resolver_match.url_name == "pharmacy" or request.resolver_match.url_name == "pharmacy_product" %}
+          <span>P</span>
+          <div>
+            <p>Pharmacy</p>
+            <small>ATC groups · products</small>
           </div>
           {% else %}
           <span>{{ company.name|slice:":1" }}</span>

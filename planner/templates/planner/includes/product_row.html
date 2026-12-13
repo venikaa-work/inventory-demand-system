@@ -8,7 +8,7 @@
   </span>
   <span class="item-name">
     <strong>{{ row.product.name }}</strong>
-    <small>{{ row.product.category }} · {% if shop == "walmart" %}California{% elif shop == "dairy" %}Greece{% elif shop == "bakery" %}France{% else %}Online store{% endif %}</small>
+    <small>{{ row.product.category }} · {% if shop == "walmart" %}California{% elif shop == "dairy" %}Greece{% elif shop == "bakery" %}France{% elif shop == "pharmacy" %}Pharmacy POS{% else %}Online store{% endif %}</small>
   </span>
   {% if sales_only %}
     <span class="item-stat">

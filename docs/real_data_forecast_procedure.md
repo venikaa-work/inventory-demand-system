@@ -1,10 +1,10 @@
-# Calendra — Real-data forecasting procedure (Walmart, Dairy, Bakery)
+# Calendra — Real-data forecasting procedure (Walmart, Dairy, Bakery, Pharmacy)
 
 Updated after external review. This note documents the evaluation protocol, model suite, train-vs-test checks, chart alignment, known limitations, and inventory-assumption module.
 
 **App:** Calendra (Django)  
-**Shops:** `/walmart/`, `/dairy/`, `/bakery/` (local demo server)  
-Clothing (Nara) is a separate catalogue and is not covered here.
+**Shops:** `/walmart/`, `/dairy/`, `/bakery/`, `/pharmacy/` (local demo server)  
+Clothing (Nara) is a separate synthetic catalogue and is not scored in this bake-off.
 
 ---
 
@@ -12,7 +12,7 @@ Clothing (Nara) is a separate catalogue and is not covered here.
 
 | Red flag | Resolution |
 |---|---|
-| Forecast tab ≠ Calculation winner | Forecast chart uses the **evaluation-suite winner** (`force_chosen`). Walmart → SARIMA + holiday calendar; Dairy → Ridge regression; Bakery → Ridge. |
+| Forecast tab ≠ Calculation winner | Forecast chart uses the **evaluation-suite winner** (`force_chosen`). Walmart → SARIMA + holiday calendar; Dairy → Ridge; Bakery → Ridge; Pharmacy → Ridge. |
 | Mixed Dairy test calendars | **Common `evaluation_end`** (2022-10-05); all products re-scored on 2022-09-08 → 2022-10-05. |
 | No train vs test | Calculation tables now show **Train WAPE** (one-step / fitted on the 365-day train window) next to **Test WAPE**. |
 | Selection on the test set | Documented honestly: same 28-day holdout is used for selection and reporting → mild optimism. Separate validation split listed as next step. |
@@ -46,6 +46,7 @@ Shop-level volume WAPE only compares products on the **same calendar test days**
 | **Bakery** | All eight articles end on **2022-09-30**; each uses its last 393 days → already aligned. | 2022-09-03 → 2022-09-30 |
 | **Dairy** | **Product 5 (Vanilla)** stops on **2022-10-05** in the source file; six others run through 2022-12-31. Per-product “last 393 days” mixed two different test calendars. | **Fixed:** `evaluation_end = min(last date per product)` → all seven use 393 days ending **2022-10-05** → test **2022-09-08 → 2022-10-05** |
 | **Walmart** | M5 CA_2 items share the same daily grid in the evaluation JSON. | 2016-03-28 → 2016-04-24 |
+| **Pharmacy** | All six ATC groups share one POS calendar through 2019-10-08. | 2019-09-11 → 2019-10-08 |
 
 **Viva line:** “We verified product end dates. Bakery was aligned. Dairy needed a common evaluation end because product 5 stopped early; we re-scored on that shared window so shop WAPE is comparable.”
 
@@ -94,6 +95,7 @@ The same 28-day window is used to (1) pick the winner and (2) report its WAPE. T
 | Walmart | **SARIMA + holiday calendar** | 56.93% |
 | Dairy | **Ridge regression** | 14.72% |
 | Bakery | **Ridge regression** | 19.83% |
+| Pharmacy | **Ridge regression** | 39.74% |
 
 ---
 
@@ -129,6 +131,15 @@ Mean train WAPE vs volume-weighted test WAPE (after refresh):
 | Seasonal naive | 40.30 | 50.35 | Beaten by Ridge/Holt |
 | Weekday average | — | 77.90 | Weak on this shop |
 
+### Pharmacy (2019-09-11 → 2019-10-08)
+| Model | Train WAPE | Test WAPE | Reading |
+|---|---:|---:|---|
+| Ridge | 41.46 | **39.74** | Winner; train ≈ test |
+| Holt-Winters | 41.43 | 44.34 | Close |
+| ARIMA | 42.65 | 44.33 | Close |
+| XGBoost | **28.09** | 45.85 | Train≪test → overfitting diagnostic |
+| SARIMA + holiday | — | — | Failed all 6 (no calendar exog) |
+
 **How to say this in viva:**  
 “We compare one-step train WAPE with 28-day recursive test WAPE. After aligning Dairy to a common calendar window, Ridge wins; Holt is still competitive with train≈test. XGBoost shows train≪test on Dairy and Bakery, so we treat that as an overfitting diagnostic, not the chart model.”
 
@@ -156,6 +167,14 @@ Mean train WAPE vs volume-weighted test WAPE (after refresh):
 - Traditional baguette alone: Ridge test WAPE ≈ 11.5%.
 - Seasonal naive (~50% WAPE) shows sophisticated models do beat a weekly-copy baseline here.
 
+### 4.4 Pharmacy (ATC POS, Zdravković)
+- 6 WHO ATC groups from one pharmacy till (2014–2019 daily).
+- Train 2018-09-11 → 2019-09-10; test 2019-09-11 → 2019-10-08; `as_of` 2019-10-09.
+- Mix: high-volume paracetamol-class (~30 units/day) vs smaller NSAID/aspirin lines vs **seasonal antihistamines**.
+- Hypnotics and asthma inhalers were **not** included: they are mostly zero in a 28-day window (same intermittency problem as Walmart).
+- Best: **Ridge 39.74%**. Daily pharmacy noise is higher than factory yogurt or bakery tickets, but far more forecastable than a Christmas gift peak.
+- SARIMA + holiday fails (no calendar file).
+
 ---
 
 ## 5. 90-day P90
@@ -168,7 +187,7 @@ It is expected to overestimate when scored with WAPE against actual sold units (
 
 ## 6. Inventory planning (assumptions)
 
-Walmart / Dairy / Bakery files are **sales-only** (no true shelf inventory).
+Walmart / Dairy / Bakery / Pharmacy files are **sales-only** (no true shelf inventory).
 
 The Forecast sidebar shows a clearly labelled sketch:
 
@@ -191,6 +210,7 @@ Clothing (Nara) remains the shop with genuine on-hand / reorder UI.
 - Dairy uses **Ridge regression** (evaluation winner after aligned re-score).
 - Walmart uses **SARIMA + holiday calendar**.
 - Bakery uses **Ridge**.
+- Pharmacy uses **Ridge regression**.
 
 Smooth / repeating weekly structure on the forecast segment is normal for expected-demand models.
 
@@ -201,6 +221,9 @@ Smooth / repeating weekly structure on the forecast segment is normal for expect
 - Walmart: 9 products  
 - Dairy: 7 products  
 - Bakery: 8 products  
+- Pharmacy: 6 ATC groups  
+
+**30 real series** + 10 synthetic clothing SKUs.  
 
 Appropriate for a minor-project prototype. Do not claim production-scale validation across thousands of SKUs.
 
@@ -213,14 +236,15 @@ Appropriate for a minor-project prototype. Do not claim production-scale validat
 | Walmart | `data/m5/item_eval/ca2_product_results.json` | `manage.py refresh_real_scores --shop walmart` |
 | Dairy | `data/dairy/dairy_product_results.json` | `manage.py refresh_real_scores --shop dairy` |
 | Bakery | `data/bakery/bakery_product_results.json` | `manage.py refresh_real_scores --shop bakery` |
+| Pharmacy | `data/pharmacy/pharmacy_product_results.json` | `manage.py refresh_real_scores --shop pharmacy` |
 
-Core code: `planner/services/model_suite.py`, `m5_items.py`, `dairy.py`, `bakery.py`, `forecast.py` (`force_chosen`).
+Core code: `planner/services/model_suite.py`, `m5_items.py`, `dairy.py`, `bakery.py`, `pharmacy.py`, `forecast.py` (`force_chosen`).
 
 ---
 
 ## 10. Viva answers (short)
 
-1. **Three datasets?** Show that winners change by domain.  
+1. **Four real datasets?** Show that winners change by domain (grocery sparse, dairy dense, bakery weekly, pharmacy ATC).  
 2. **Eight+ models?** Baselines + classical + ML + buffer; scored separately.  
 3. **Chronological split?** Time series; random split leaks future.  
 4. **MAE / RMSE / WAPE?** Absolute, squared-emphasizing, and scale-free volume error.  
