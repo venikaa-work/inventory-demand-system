@@ -1,3 +1,4 @@
+import json
 import math
 from collections import defaultdict
 from datetime import timedelta
@@ -14,8 +15,110 @@ from planner.forms import EventForm, SignUpForm, StockForm, UploadForm
 from planner.models import ForecastPoint, Product, Recommendation, Sale
 from planner.services.demo import load_demo
 from planner.services.forecast import rebuild_forecast, refresh_recommendation
-from planner.services.real_retail import load_real
+from planner.services import bakery as bakery_service
+from planner.services import dairy as dairy_service
+from planner.services.m5_items import RESULT_PATH as WALMART_RESULT_PATH
+from planner.services.m5_items import item_id_for_sku as walmart_item_id_for_sku
 from planner.services.upload import import_sales
+
+SALES_ONLY = frozenset({"walmart", "dairy", "bakery"})
+
+
+def _shop_meta(catalogue):
+    if catalogue == "walmart":
+        return {
+            "currency": "$",
+            "date_fmt": "j M Y",
+            "product_url_name": "walmart_product",
+            "board_url_name": "walmart",
+            "sales_only": True,
+        }
+    if catalogue == "dairy":
+        return {
+            "currency": "€",
+            "date_fmt": "j M Y",
+            "product_url_name": "dairy_product",
+            "board_url_name": "dairy",
+            "sales_only": True,
+        }
+    if catalogue == "bakery":
+        return {
+            "currency": "€",
+            "date_fmt": "j M Y",
+            "product_url_name": "bakery_product",
+            "board_url_name": "bakery",
+            "sales_only": True,
+        }
+    return {
+        "currency": "₹",
+        "date_fmt": "j M",
+        "product_url_name": "product",
+        "board_url_name": "dashboard",
+        "sales_only": False,
+    }
+
+
+def _score_panels(product, result_path, item_id_fn):
+    empty = {
+        "ca2_summary": [],
+        "ca2_models": [],
+        "eval_chart_model": None,
+        "selection_note": "",
+        "wape_chart": {"labels": [], "values": []},
+    }
+    if product is None or not result_path.exists():
+        return empty
+    payload = json.loads(result_path.read_text())
+    item_id = item_id_fn(product.sku)
+    detail = next((row for row in payload.get("products", []) if row["item_id"] == item_id), None)
+    if detail is None:
+        return empty
+    summary = []
+    for row in payload.get("summary", []):
+        summary.append({**row, "versus": _versus(row.get("forecast_total"), row.get("sold"))})
+    models = []
+    for row in summary:
+        block = detail["models"].get(row["name"]) or {}
+        models.append({"name": row["name"], **block, "versus": _versus(block.get("forecast_total"), block.get("sold"))})
+    chart_rows = [
+        row
+        for row in summary
+        if row.get("fair_volume_weighted_wape") is not None or row.get("volume_weighted_wape") is not None
+    ]
+    chart_rows.sort(
+        key=lambda row: row.get("fair_volume_weighted_wape")
+        if row.get("fair_volume_weighted_wape") is not None
+        else row.get("volume_weighted_wape")
+    )
+    return {
+        "ca2_summary": summary,
+        "ca2_models": models,
+        "eval_chart_model": payload.get("chart_model"),
+        "selection_note": payload.get("selection_note")
+        or (
+            "The Forecast tab uses the evaluation-suite winner (lowest volume-weighted WAPE "
+            "among models that scored every product)."
+        ),
+        "wape_chart": {
+            "labels": [row["name"] for row in chart_rows],
+            "values": [
+                row.get("fair_volume_weighted_wape")
+                if row.get("fair_volume_weighted_wape") is not None
+                else row.get("volume_weighted_wape")
+                for row in chart_rows
+            ],
+        },
+    }
+
+
+def _catalogue_panels(product, catalogue):
+    if catalogue == "walmart":
+        return _score_panels(product, WALMART_RESULT_PATH, walmart_item_id_for_sku)
+    if catalogue == "dairy":
+        return _score_panels(product, dairy_service.RESULT_PATH, dairy_service.item_id_for_sku)
+    if catalogue == "bakery":
+        return _score_panels(product, bakery_service.RESULT_PATH, bakery_service.item_id_for_sku)
+    return {}
 
 
 def signup(request):
@@ -202,14 +305,18 @@ def _story_chart(product, run, today):
     return chart
 
 
+def _fresh_nara(company):
+    """Rebuild the clothing forecast when the computer's date has moved on."""
+    today = timezone.localdate()
+    run = company.forecast_runs.filter(catalogue="nara").first()
+    if run is None or run.as_of != today:
+        load_demo(company, today=today)
+
+
 @login_required
 def dashboard(request):
+    _fresh_nara(request.user.company)
     return _render_forecast(request, "nara")
-
-
-@login_required
-def real_dashboard(request):
-    return _render_forecast(request, "real")
 
 
 def _render_forecast(request, catalogue):
@@ -244,8 +351,7 @@ def _render_forecast(request, catalogue):
         "calendar_mape": None,
         "month_end": horizon - timedelta(days=1),
         "shop": catalogue,
-        "currency": "$" if catalogue == "real" else "₹",
-        "date_fmt": "j M Y" if catalogue == "real" else "j M",
+        **_shop_meta(catalogue),
     }
     if not run:
         return render(request, "planner/dashboard.html", context)
@@ -326,23 +432,66 @@ def _render_forecast(request, catalogue):
         }
     )
     rows = _sorted_plans(catalogue_products, run, today) if run else []
+    if catalogue in SALES_ONLY:
+        rows.sort(key=lambda row: row["product"].name)
     context["rows"] = rows
     context["expanded"] = rows[0] if rows else None
     context["others"] = rows[1:] if rows else []
     context["tab"] = "forecast"
     if rows:
         context["chart"] = _story_chart(rows[0]["product"], run, today)
+        context.update(_catalogue_panels(rows[0]["product"], catalogue))
+        if catalogue in SALES_ONLY:
+            context["inventory"] = _inventory_assumptions(rows[0])
     return render(request, "planner/dashboard.html", context)
 
 
 @login_required
-def product_detail(request, pk):
-    return _render_product(request, pk, "nara")
+def walmart_dashboard(request):
+    return _render_forecast(request, "walmart")
 
 
 @login_required
-def real_product(request, pk):
-    return _render_product(request, pk, "real")
+def walmart_product(request, pk):
+    return _render_product_or_board(request, pk, "walmart")
+
+
+@login_required
+def dairy_dashboard(request):
+    return _render_forecast(request, "dairy")
+
+
+@login_required
+def dairy_product(request, pk):
+    return _render_product_or_board(request, pk, "dairy")
+
+
+@login_required
+def bakery_dashboard(request):
+    return _render_forecast(request, "bakery")
+
+
+@login_required
+def bakery_product(request, pk):
+    return _render_product_or_board(request, pk, "bakery")
+
+
+def _render_product_or_board(request, pk, catalogue):
+    """Old product ids 404 after a catalogue reload; send people back to the shop list."""
+    company = request.user.company
+    if not Product.objects.filter(pk=pk, company=company, catalogue=catalogue).exists():
+        messages.info(request, "That product was refreshed. Open it again from the list.")
+        return redirect(_shop_meta(catalogue)["board_url_name"])
+    return _render_product(request, pk, catalogue)
+
+
+@login_required
+def product_detail(request, pk):
+    company = request.user.company
+    _fresh_nara(company)
+    if not Product.objects.filter(pk=pk, company=company, catalogue="nara").exists():
+        return redirect("dashboard")
+    return _render_product(request, pk, "nara")
 
 
 def _render_product(request, pk, catalogue):
@@ -359,6 +508,11 @@ def _render_product(request, pk, catalogue):
             for row in _sorted_plans(company.products.filter(catalogue=catalogue), run, today)
             if row["product"].pk != product.pk
         ]
+        if catalogue in SALES_ONLY:
+            others.sort(key=lambda row: row["product"].name)
+    meta = _shop_meta(catalogue)
+    extra = _catalogue_panels(product, catalogue)
+    inventory = _inventory_assumptions(plan) if catalogue in SALES_ONLY else None
     return render(
         request,
         "planner/product.html",
@@ -371,11 +525,12 @@ def _render_product(request, pk, catalogue):
             "tab": request.GET.get("tab", "forecast"),
             "chart": chart,
             "shop": catalogue,
-            "currency": "$" if catalogue == "real" else "₹",
-            "date_fmt": "j M Y" if catalogue == "real" else "j M",
+            **meta,
+            "inventory": inventory,
             "stock_form": StockForm(
                 initial={"on_hand": product.on_hand, "lead_time_days": product.lead_time_days}
             ),
+            **extra,
         },
     )
 
@@ -383,6 +538,9 @@ def _render_product(request, pk, catalogue):
 @login_required
 def update_stock(request, pk):
     product = get_object_or_404(Product, pk=pk, company=request.user.company)
+    if product.catalogue in SALES_ONLY:
+        messages.error(request, "This dataset has sales only. There is no shelf count to edit.")
+        return redirect(_shop_meta(product.catalogue)["product_url_name"], pk=product.pk)
     form = StockForm(request.POST)
     if form.is_valid():
         product.on_hand = form.cleaned_data["on_hand"]
@@ -392,8 +550,7 @@ def update_stock(request, pk):
         if run:
             refresh_recommendation(product, run)
         messages.success(request, "Stock and lead time updated. The order suggestion uses the new numbers.")
-    target = "real_product" if product.catalogue == "real" else "product"
-    return redirect(target, pk=product.pk)
+    return redirect(_shop_meta(product.catalogue)["product_url_name"], pk=product.pk)
 
 
 @login_required
@@ -404,8 +561,10 @@ def accept_recommendation(request, pk):
     recommendation.status = Recommendation.ACCEPTED
     recommendation.save(update_fields=["status"])
     messages.success(request, f"Marked the {recommendation.product.name} order as accepted.")
-    target = "real_product" if recommendation.product.catalogue == "real" else "product"
-    return redirect(target, pk=recommendation.product_id)
+    return redirect(
+        _shop_meta(recommendation.product.catalogue)["product_url_name"],
+        pk=recommendation.product_id,
+    )
 
 
 @login_required
@@ -493,20 +652,6 @@ def load_demo_view(request):
 
 
 @login_required
-@login_required
-def load_real_view(request):
-    if request.method != "POST":
-        return redirect("real_dashboard")
-    try:
-        load_real(request.user.company)
-    except ValueError as exc:
-        messages.error(request, str(exc))
-        return redirect("real_dashboard")
-    messages.success(request, "Iowa bottle sales are loaded. Nara Studio was left as it was.")
-    return redirect("real_dashboard")
-
-
-@login_required
 def run_forecast_view(request):
     if request.method != "POST":
         return redirect("dashboard")
@@ -517,3 +662,54 @@ def run_forecast_view(request):
         return redirect("data")
     messages.success(request, "Forecast rebuilt from the latest sales and calendar.")
     return redirect("dashboard")
+
+
+def _versus(forecast, sold):
+    if forecast is None or sold is None:
+        return "—"
+    guessed = int(round(float(forecast)))
+    actual = int(round(float(sold)))
+    gap = guessed - actual
+    if gap > 0:
+        signed = f"+{gap}"
+    elif gap < 0:
+        signed = f"−{abs(gap)}"
+    else:
+        signed = "0"
+    return f"{guessed:,} vs {actual:,} ({signed})"
+
+
+def _inventory_assumptions(plan):
+    """Sales-only shops have no true shelf count. Expose a labelled planning sketch."""
+    if plan is None:
+        return {
+            "assumed_on_hand": 0,
+            "lead_time_days": 7,
+            "lead_demand": 0,
+            "safety_pct": 20,
+            "safety_stock": 0,
+            "reorder_point": 0,
+            "reorder_qty": 0,
+        }
+    lead = max(int(plan["product"].lead_time_days or 7), 1)
+    expected = float(plan["expected"] or 0)
+    lead_demand = int(round(expected * lead / 30.0))
+    safety_pct = 20
+    safety = int(round(lead_demand * safety_pct / 100.0))
+    # Assumed cover: about half a month of expected sales, not a real shelf reading.
+    assumed = int(round(expected * 0.5))
+    rop = lead_demand + safety
+    return {
+        "assumed_on_hand": assumed,
+        "lead_time_days": lead,
+        "lead_demand": lead_demand,
+        "safety_pct": safety_pct,
+        "safety_stock": safety,
+        "reorder_point": rop,
+        "reorder_qty": max(0, rop - assumed),
+    }
+
+
+@login_required
+def m5_items(request):
+    return redirect("walmart")

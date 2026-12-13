@@ -1,0 +1,176 @@
+{% extends "planner/base.html" %}
+{% block title %}CA_2 items · Calendra{% endblock %}
+{% block content %}
+<section class="board">
+  <p class="crumb">Tools <span>›</span> CA_2 items</p>
+  <p class="source-note">Individual products from Walmart store CA_2 in the public M5 file. Each row of that file is one product’s daily units sold, from 29 January 2011 through 24 April 2016. The file records sales. It does not record units on the shelf, so this page has no stock count and no reorder.</p>
+  {% if not payload %}
+    <section class="card empty">
+      <h2>Product evaluation is not ready</h2>
+      <p>The clothing forecast and the ten-store Walmart page are unchanged. This page fills in after the CA_2 product run is saved.</p>
+    </section>
+  {% else %}
+    <p class="source-note">Nine products were chosen from {{ payload.items_in_store }} products in CA_2, using only days through {{ payload.train_end }}. The models then forecast {{ payload.test_start }} through {{ payload.test_end }}, the last {{ payload.horizon_days }} days, without seeing those sales. {{ payload.selection_rule }}</p>
+
+    <div class="sheet">
+      <div class="sheet-body">
+        <h2>What the numbers mean</h2>
+        <p>MAE is the average absolute miss per day, in units. Days with zero sales stay in that average. RMSE squares the misses first, so one large miss counts more. WAPE divides the total absolute miss by the units that product actually sold in the 28 days. If a product sold nothing in those 28 days, WAPE is undefined, because that division has no denominator. A daily percentage error is not used, because many of these products have zero-sale days.</p>
+        <h2>Summary across the nine products</h2>
+        <p>Each product is scored on its own series. The mean is the unweighted average of those product scores. The volume-weighted WAPE adds the absolute misses across the sample and divides by the units the sample sold. It is not a forecast of the store total, and it is not a substitute for the product table.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Model</th><th>Products scored</th><th>Mean MAE</th><th>Mean RMSE</th><th>Mean WAPE</th><th>Volume-weighted WAPE</th></tr>
+            </thead>
+            <tbody>
+              {% for row in payload.summary %}
+                <tr>
+                  <td>{{ row.name }}</td>
+                  <td>{{ row.products_scored }}{% if row.products_failed %} · {{ row.products_failed }} failed{% endif %}</td>
+                  <td>{% if row.mean_mae == None %}—{% else %}{{ row.mean_mae|floatformat:2 }}{% endif %}</td>
+                  <td>{% if row.mean_rmse == None %}—{% else %}{{ row.mean_rmse|floatformat:2 }}{% endif %}</td>
+                  <td>{% if row.mean_wape == None %}undefined{% else %}{{ row.mean_wape }}%{% endif %}</td>
+                  <td>{% if row.volume_weighted_wape == None %}undefined{% else %}{{ row.volume_weighted_wape }}%{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">Mean WAPE skips a product only when that product sold nothing in the 28 days. A product that sold a single unit can show a WAPE above 200 percent from a miss of about one unit, and that pulls this unweighted mean up. Volume-weighted WAPE adds every absolute miss, including misses on a product that sold nothing, then divides by all units the nine products sold.</p>
+
+        <h2>Each product</h2>
+        <p>Codes such as HOUSEHOLD_1_425 are product ids, not units. Walmart did not publish the real product name. The names here are labels for the category, so each row is easy to tell apart. The code under the name is the id in the file. The “forecast vs sold” column is in units.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th><th>Pattern</th><th>Model</th><th>MAE</th><th>RMSE</th><th>WAPE</th><th>Forecast vs sold</th><th>Zero-sale test days</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for product in payload.products %}
+                {% for name, block in product.models.items %}
+                  <tr>
+                    <td>{% if forloop.first %}{{ product.display_name }}<small>{{ product.item_id }}</small>{% endif %}</td>
+                    <td>{% if forloop.first %}{{ product.pattern }}{% if product.representative %} · chart{% endif %}{% endif %}</td>
+                    <td>{{ name }}{% if block.converged == False %}<small>Fit did not fully converge.</small>{% endif %}</td>
+                    {% if block.error %}
+                      <td colspan="5">Not fit. {{ block.error }}</td>
+                    {% else %}
+                      <td>{{ block.mae|floatformat:2 }}</td>
+                      <td>{{ block.rmse|floatformat:2 }}</td>
+                      <td>{% if block.wape == None %}undefined{% else %}{{ block.wape }}%{% endif %}</td>
+                      <td>{{ block.forecast_total|floatformat:1 }} vs {{ block.sold|floatformat:0 }}{% if block.clipped_days %}<small>{{ block.clipped_days }} negative days set to zero.</small>{% endif %}</td>
+                      <td>{{ block.zero_actual_days }} of {{ payload.horizon_days }}</td>
+                    {% endif %}
+                  </tr>
+                {% endfor %}
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="hint">Ridge and XGBoost use the same lag and calendar features as the clothing forecast: lags of 1, 7 and 14 days, the mean of the last seven days, weekday flags, and the holiday calendar. Their predictions are held at zero or above, and at no more than six times that product’s highest training day. SARIMA is a seasonal model of order (1, 0, 1) × (1, 0, 1, 7), with those calendar flags as known future inputs. Its seasonal coefficients are kept inside the stationary region. Negative SARIMA values are set to zero. The order was fixed before looking at the test sales.</p>
+        <p class="hint">Share of training days with no sale: {% for product in payload.products %}{{ product.display_name }} {{ product.train_zero_fraction }}{% if not forloop.last %}; {% endif %}{% endfor %}.</p>
+      </div>
+    </div>
+
+    <h2>History, test sales, and the three forecasts</h2>
+    <p class="source-note">The line covers the last 90 training days and the 28 test days. The forecasts start on {{ payload.test_start }}. Before that date the chart shows only what sold. The fit itself used every training day from {{ payload.train_start }} through {{ payload.train_end }}.</p>
+    {% for product in charts %}
+      <article class="sheet" style="margin-top: 0.8rem;">
+        <div class="sheet-body">
+          <h2>{{ product.display_name }}</h2>
+          <p class="hint">{{ product.item_id }}</p>
+          <p>{{ product.pattern|capfirst }}. {{ product.pattern_description }}. Training mean {{ product.train_mean }} units a day. {{ product.train_positive_days }} training days had a sale.</p>
+          <div class="chart-wrap">
+            <canvas data-chart="{{ product.item_id }}"></canvas>
+          </div>
+          {{ product.chart|json_script:product.item_id }}
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Sold</th><th>Ridge</th><th>XGBoost</th><th>SARIMA</th></tr>
+              </thead>
+              <tbody>
+                {% for row in product.chart.test_rows %}
+                  <tr>
+                    <td>{{ row.label }}</td>
+                    <td>{{ row.actual|floatformat:0 }}</td>
+                    <td>{% if row.ridge == None %}—{% else %}{{ row.ridge|floatformat:1 }}{% endif %}</td>
+                    <td>{% if row.xgboost == None %}—{% else %}{{ row.xgboost|floatformat:1 }}{% endif %}</td>
+                    <td>{% if row.sarima == None %}—{% else %}{{ row.sarima|floatformat:1 }}{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+
+    <div class="sheet" style="margin-top: 0.8rem;">
+      <div class="sheet-body">
+        <h2>How this stays separate from the other two runs</h2>
+        <ul>
+          {% for note in payload.leakage_notes %}
+            <li>{{ note }}</li>
+          {% endfor %}
+        </ul>
+        <p class="hint">The clothing shop still has {{ clothing_count }} products. The store-total Walmart page still has {{ store_count }} stores{% if store_run %} and its saved model comparison{% endif %}. Those pages were not rebuilt for this run.</p>
+        {% if store_run %}
+          <p>The earlier store-total scores are a different question: every product in a store was added into one daily total, then the models were scored on that total. They are listed here so that result is still visible. They are not product-level accuracy.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Model</th><th>Store-total MAE</th><th>Store-total RMSE</th><th>Store-total percent error</th></tr></thead>
+              <tbody>
+                {% for row in store_run.model_scores %}
+                  <tr>
+                    <td>{{ row.name }}{% if row.chosen %} · used on that page{% endif %}</td>
+                    <td>{{ row.mae }}</td>
+                    <td>{{ row.rmse }}</td>
+                    <td>{{ row.mape }}%</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block scripts %}
+{% if charts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  document.querySelectorAll("canvas[data-chart]").forEach((canvas) => {
+    const source = document.getElementById(canvas.dataset.chart);
+    if (!source) return;
+    const payload = JSON.parse(source.textContent);
+    new Chart(canvas, {
+      type: "line",
+      data: {
+        labels: payload.labels,
+        datasets: [
+          { label: "Units sold", data: payload.actual, borderColor: "#1a2332", pointRadius: 0, borderWidth: 2, tension: 0.25, spanGaps: false },
+          { label: "Ridge regression", data: payload.ridge, borderColor: "#0e6b5c", pointRadius: 0, borderWidth: 2, tension: 0.25, spanGaps: false },
+          { label: "XGBoost", data: payload.xgboost, borderColor: "#2457d6", borderDash: [4, 4], pointRadius: 0, borderWidth: 2, tension: 0.25, spanGaps: false },
+          { label: "SARIMA + calendar", data: payload.sarima, borderColor: "#b08968", borderDash: [2, 3], pointRadius: 0, borderWidth: 2, tension: 0.25, spanGaps: false }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: "bottom" } },
+        scales: {
+          x: { ticks: { maxTicksLimit: 8 } },
+          y: { beginAtZero: true, title: { display: true, text: "Units" } }
+        }
+      }
+    });
+  });
+</script>
+{% endif %}
+{% endblock %}

@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'planner/app.css' %}">
+  <link rel="stylesheet" href="{% static 'planner/app.css' %}?v=5">
 </head>
 <body>
   {% if user.is_authenticated %}
@@ -21,18 +21,32 @@
       <p class="nav-label">Tools</p>
       <nav>
         <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" or request.resolver_match.url_name == "product" %}class="active"{% endif %}>Forecasting</a>
+        <a href="{% url 'walmart' %}" {% if request.resolver_match.url_name == "walmart" or request.resolver_match.url_name == "walmart_product" or request.resolver_match.url_name == "m5_items" %}class="active"{% endif %}>Walmart</a>
+        <a href="{% url 'dairy' %}" {% if request.resolver_match.url_name == "dairy" or request.resolver_match.url_name == "dairy_product" %}class="active"{% endif %}>Dairy</a>
+        <a href="{% url 'bakery' %}" {% if request.resolver_match.url_name == "bakery" or request.resolver_match.url_name == "bakery_product" %}class="active"{% endif %}>Bakery</a>
         <a href="{% url 'calendar' %}" {% if request.resolver_match.url_name == "calendar" %}class="active"{% endif %}>Holidays</a>
-        <a href="{% url 'real_dashboard' %}" {% if request.resolver_match.url_name == "real_dashboard" or request.resolver_match.url_name == "real_product" %}class="active"{% endif %}>Real data</a>
         <a href="{% url 'data' %}" {% if request.resolver_match.url_name == "data" %}class="active"{% endif %}>Sales data</a>
         <a href="{% url 'roadmap' %}" {% if request.resolver_match.url_name == "roadmap" %}class="active"{% endif %}>What's next</a>
       </nav>
       <div class="sidebar-foot">
         <div class="workspace-chip">
-          {% if request.resolver_match.url_name == "real_dashboard" or request.resolver_match.url_name == "real_product" %}
-          <span>U</span>
+          {% if request.resolver_match.url_name == "walmart" or request.resolver_match.url_name == "walmart_product" or request.resolver_match.url_name == "m5_items" %}
+          <span>W</span>
           <div>
-            <p>Iowa Liquor Sales</p>
-            <small>Real bottles · Iowa, USA</small>
+            <p>Walmart</p>
+            <small>California · products</small>
+          </div>
+          {% elif request.resolver_match.url_name == "dairy" or request.resolver_match.url_name == "dairy_product" %}
+          <span>D</span>
+          <div>
+            <p>MEVGAL Dairy</p>
+            <small>Greece · products</small>
+          </div>
+          {% elif request.resolver_match.url_name == "bakery" or request.resolver_match.url_name == "bakery_product" %}
+          <span>B</span>
+          <div>
+            <p>French Bakery</p>
+            <small>France · products</small>
           </div>
           {% else %}
           <span>{{ company.name|slice:":1" }}</span>

@@ -1,5 +1,5 @@
 {% load humanize static %}
-<a class="item-row{% if open %} open{% endif %}" href="{% if shop == "real" %}{% if open %}{% url 'real_dashboard' %}{% else %}{% url 'real_product' row.product.pk %}{% endif %}{% else %}{% if open %}{% url 'dashboard' %}{% else %}{% url 'product' row.product.pk %}{% endif %}{% endif %}">
+<a class="item-row{% if open %} open{% endif %}" href="{% if open %}{% url board_url_name %}{% else %}{% url product_url_name row.product.pk %}{% endif %}">
   <span class="thumb">
     <span class="letter">{{ row.product.name|slice:":1" }}</span>
     {% with "planner/products/"|add:row.product.sku|lower|add:".jpg" as photo %}
@@ -8,33 +8,53 @@
   </span>
   <span class="item-name">
     <strong>{{ row.product.name }}</strong>
-    <small>{{ row.product.category }} · {% if shop == "real" %}Iowa liquor sales{% else %}Online store{% endif %}</small>
+    <small>{{ row.product.category }} · {% if shop == "walmart" %}California{% elif shop == "dairy" %}Greece{% elif shop == "bakery" %}France{% else %}Online store{% endif %}</small>
   </span>
-  <span class="item-stat">
-    <b>{{ row.product.on_hand }} available</b>
-    <small>{% if row.incoming %}{{ row.incoming }} incoming{% else %}None incoming{% endif %}</small>
-  </span>
-  <span class="item-stat">
-    {% if row.days_left != None %}
-      <b>{{ row.days_left }} day{{ row.days_left|pluralize }}</b>
-      <small>{% if row.stockout %}runs out {{ row.stockout|date:date_fmt }}{% else %}until it runs out{% endif %}</small>
-    {% else %}
-      <b>Covered</b>
-      <small>past the next month</small>
-    {% endif %}
-  </span>
-  <span class="item-stat">
-    {% if row.recommendation and row.recommendation.order_qty %}
-      <b>{{ row.recommendation.order_by|date:date_fmt }}</b>
-      <small>order by</small>
-    {% endif %}
-  </span>
-  <span class="item-action">
-    {% if row.recommendation and row.recommendation.order_qty %}
-      Reorder {{ row.recommendation.order_qty }} units
-    {% else %}
-      No reorder
-    {% endif %}
-    <span class="chevron">{% if open %}&#8964;{% else %}&#8250;{% endif %}</span>
-  </span>
+  {% if sales_only %}
+    <span class="item-stat">
+      <b>{{ row.last_30|intcomma }} sold</b>
+      <small>last 30 days</small>
+    </span>
+    <span class="item-stat">
+      <b>{{ row.expected|intcomma }} expected</b>
+      <small>next 30 days</small>
+    </span>
+    <span class="item-stat">
+      {% if row.change != None %}
+        <b>{% if row.change > 0 %}+{% endif %}{{ row.change }}%</b>
+        <small>vs the previous 30 days</small>
+      {% endif %}
+    </span>
+    <span class="item-action">
+      <span class="chevron">{% if open %}&#8964;{% else %}&#8250;{% endif %}</span>
+    </span>
+  {% else %}
+    <span class="item-stat">
+      <b>{{ row.product.on_hand|intcomma }} available</b>
+      <small>{% if row.incoming %}{{ row.incoming }} incoming{% else %}None incoming{% endif %}</small>
+    </span>
+    <span class="item-stat">
+      {% if row.days_left != None %}
+        <b>{{ row.days_left }} day{{ row.days_left|pluralize }}</b>
+        <small>{% if row.stockout %}runs out {{ row.stockout|date:date_fmt }}{% else %}until it runs out{% endif %}</small>
+      {% else %}
+        <b>Covered</b>
+        <small>past the next month</small>
+      {% endif %}
+    </span>
+    <span class="item-stat">
+      {% if row.recommendation and row.recommendation.order_qty %}
+        <b>{{ row.recommendation.order_by|date:date_fmt }}</b>
+        <small>order by</small>
+      {% endif %}
+    </span>
+    <span class="item-action">
+      {% if row.recommendation and row.recommendation.order_qty %}
+        Reorder {{ row.recommendation.order_qty }} units
+      {% else %}
+        No reorder
+      {% endif %}
+      <span class="chevron">{% if open %}&#8964;{% else %}&#8250;{% endif %}</span>
+    </span>
+  {% endif %}
 </a>

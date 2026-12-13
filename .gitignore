@@ -6,3 +6,7 @@ db.sqlite3
 .env
 sample_data/online_retail.zip
 sample_data/Online Retail.xlsx
+# Keep Walmart score JSON; ignore huge M5 CSVs if re-downloaded.
+data/m5/*.csv
+data/m5/*.zip
+!data/m5/item_eval/

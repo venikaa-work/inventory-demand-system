@@ -1,0 +1,47 @@
+{
+  "kind": "store totals",
+  "as_of": "2016-04-25",
+  "chosen_model": "Ridge regression",
+  "model_scores": [
+    {
+      "name": "Weekday average",
+      "mae": 2258.33,
+      "rmse": 2729.99,
+      "mape": 5.32,
+      "chosen": false
+    },
+    {
+      "name": "Holt-Winters",
+      "mae": 2560.3,
+      "rmse": 3100.19,
+      "mape": 5.94,
+      "chosen": false
+    },
+    {
+      "name": "Ridge regression",
+      "mae": 2124.64,
+      "rmse": 2784.1,
+      "mape": 4.67,
+      "chosen": true
+    },
+    {
+      "name": "XGBoost",
+      "mae": 2414.48,
+      "rmse": 3076.96,
+      "mape": 5.39,
+      "chosen": false
+    }
+  ],
+  "stores": [
+    "CA_1",
+    "CA_2",
+    "CA_3",
+    "CA_4",
+    "TX_1",
+    "TX_2",
+    "TX_3",
+    "WI_1",
+    "WI_2",
+    "WI_3"
+  ]
+}

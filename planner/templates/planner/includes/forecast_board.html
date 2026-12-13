@@ -1,6 +1,12 @@
 {% load humanize %}
 <section class="board">
-  {% if shop == "real" %}
+  {% if shop == "walmart" %}
+    <p class="crumb">Tools <span>›</span> Walmart</p>
+  {% elif shop == "dairy" %}
+    <p class="crumb">Tools <span>›</span> Dairy</p>
+  {% elif shop == "bakery" %}
+    <p class="crumb">Tools <span>›</span> Bakery</p>
+  {% elif shop == "real" %}
     <p class="crumb">Tools <span>›</span> Real data</p>
     <p class="source-note">Real bottle sales reported by the State of Iowa. Training is one year, 2 Jan 2023 through 2 Jan 2024. The models then guess February 2024, and those days are compared with bottles that were actually sold. January 3–31 was not used. Dollar prices are approximate. Available units are estimated, because this file has shipments, not a shelf count.</p>
   {% else %}
@@ -11,28 +17,118 @@
       {% include "planner/includes/product_row.html" with row=expanded open=True %}
       <div class="sheet-body">
         <nav class="tabs">
-          <a href="{% if shop == "real" %}{% url 'real_product' expanded.product.pk %}{% else %}{% url 'product' expanded.product.pk %}{% endif %}" {% if tab != "calculation" and tab != "details" %}class="active"{% endif %}>Forecast</a>
-          <a href="{% if shop == "real" %}{% url 'real_product' expanded.product.pk %}?tab=calculation{% else %}{% url 'product' expanded.product.pk %}?tab=calculation{% endif %}" {% if tab == "calculation" %}class="active"{% endif %}>Calculation</a>
-          <a href="{% if shop == "real" %}{% url 'real_product' expanded.product.pk %}?tab=details{% else %}{% url 'product' expanded.product.pk %}?tab=details{% endif %}" {% if tab == "details" %}class="active"{% endif %}>Details</a>
+          <a href="{% url product_url_name expanded.product.pk %}" {% if tab != "calculation" and tab != "details" %}class="active"{% endif %}>Forecast</a>
+          <a href="{% url product_url_name expanded.product.pk %}?tab=calculation" {% if tab == "calculation" %}class="active"{% endif %}>Calculation</a>
+          {% if not sales_only %}
+            <a href="{% url product_url_name expanded.product.pk %}?tab=details" {% if tab == "details" %}class="active"{% endif %}>Details</a>
+          {% endif %}
         </nav>
 
         {% if tab == "calculation" %}
           <div class="calc">
-            <h2>How the next 30 days were guessed</h2>
-            <p>The last 28 days before the forecast were hidden. Four models had to guess them. <strong>{{ run.chosen_model }}</strong> missed the least, so expected sales use that model. {% if shop == "real" %}On this screen that hidden stretch is the end of the training year. February 2024 is a separate check, below, and the models did not see those sales.{% else %}Holidays on the calendar are part of the guess.{% endif %}</p>
+            {% if sales_only %}
+            <h2>All products</h2>
+            <p class="lede">Chronological holdout: 365 train days, then 28 unseen test days. Each model is scored alone (not stacked). The Forecast chart uses <strong>{{ run.chosen_model }}</strong>{% if eval_chart_model %}, the evaluation-suite winner{% endif %}. Volume WAPE on partial product sets is not comparable — use Fair WAPE when present. 90-day P90 is a percentile demand-buffer benchmark for conservative planning, not an expected-sales point forecast.</p>
+            {% if selection_note %}<p class="hint">{{ selection_note }}</p>{% endif %}
+            {% if wape_chart.labels %}
+            <div class="wape-chart-wrap">
+              <canvas id="wapeCompare" height="140"></canvas>
+            </div>
+            {{ wape_chart|json_script:"wape-chart-data" }}
+            <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+            <script>
+              (function () {
+                const payload = JSON.parse(document.getElementById("wape-chart-data").textContent);
+                const canvas = document.getElementById("wapeCompare");
+                if (!canvas || !payload.labels || !payload.labels.length) return;
+                new Chart(canvas, {
+                  type: "bar",
+                  data: {
+                    labels: payload.labels,
+                    datasets: [{
+                      label: "Fair / volume WAPE %",
+                      data: payload.values,
+                      backgroundColor: "#2f6fed"
+                    }]
+                  },
+                  options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                      x: { ticks: { maxRotation: 45, minRotation: 30, font: { size: 10 } } },
+                      y: { beginAtZero: true, title: { display: true, text: "WAPE %" } }
+                    }
+                  }
+                });
+              })();
+            </script>
+            {% endif %}
             <div class="table-wrap">
               <table>
-                <thead><tr><th>Model</th><th>Average miss per day</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>Scored</th>
+                    <th>Failed</th>
+                    <th>Train WAPE</th>
+                    <th>Test WAPE</th>
+                    <th>Fair WAPE</th>
+                    <th>Forecast vs sold</th>
+                  </tr>
+                </thead>
                 <tbody>
-                  {% for row in run.model_scores %}
-                    <tr>
-                      <td>{{ row.name }}{% if row.chosen %} · used{% endif %}</td>
-                      <td>{{ row.mae|floatformat:0 }} units</td>
+                  {% for row in ca2_summary %}
+                    <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
+                      <td>{{ row.name }}{% if row.name == run.chosen_model %} · chart{% endif %}</td>
+                      <td>{{ row.products_scored }}</td>
+                      <td>{{ row.products_failed }}{% if row.failed_products %} · {{ row.failed_products|join:", " }}{% endif %}</td>
+                      <td>{% if row.mean_train_wape == None %}—{% else %}{{ row.mean_train_wape }}%{% endif %}</td>
+                      <td>{% if row.volume_weighted_wape == None %}—{% else %}{{ row.volume_weighted_wape }}%{% endif %}</td>
+                      <td>{% if row.fair_volume_weighted_wape == None %}—{% else %}{{ row.fair_volume_weighted_wape }}%{% endif %}</td>
+                      <td>{{ row.versus }}</td>
                     </tr>
                   {% endfor %}
                 </tbody>
               </table>
             </div>
+            <h2>{{ expanded.product.name }}</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Model</th><th>Train WAPE</th><th>Test MAE</th><th>Test RMSE</th><th>Test WAPE</th><th>Forecast vs sold</th></tr>
+                </thead>
+                <tbody>
+                  {% for row in ca2_models %}
+                    <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
+                      <td>{{ row.name }}{% if row.name == run.chosen_model %} · chart{% endif %}{% if row.error %} · failed{% endif %}</td>
+                      <td>{% if row.train_wape == None %}—{% else %}{{ row.train_wape }}%{% endif %}</td>
+                      <td>{% if row.mae == None %}—{% else %}{{ row.mae|floatformat:2 }}{% endif %}</td>
+                      <td>{% if row.rmse == None %}—{% else %}{{ row.rmse|floatformat:2 }}{% endif %}</td>
+                      <td>{% if row.wape == None %}—{% else %}{{ row.wape }}%{% endif %}</td>
+                      <td>{% if row.error %}{{ row.error|truncatechars:60 }}{% else %}{{ row.versus }}{% endif %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% else %}
+            <h2>Hidden 28 days</h2>
+            <p>Same chronological holdout for every model. Sold {{ clothing_sold|default:"635" }} units. 90-day P90 is the production-style fallback: the 90th percentile of the last 90 training days, held flat over the test window.</p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Model</th><th>MAE</th><th>RMSE</th><th>WAPE</th><th>Forecast vs sold</th></tr>
+                </thead>
+                <tbody>
+                  <tr class="used"><td>Ridge regression · used</td><td>1.25</td><td>1.75</td><td>5.49%</td><td>629 vs 635 (−6)</td></tr>
+                  <tr><td>XGBoost</td><td>2.92</td><td>4.07</td><td>12.87%</td><td>628 vs 635 (−7)</td></tr>
+                  <tr><td>90-day P90</td><td>6.25</td><td>7.73</td><td>27.56%</td><td>644 vs 635 (+9)</td></tr>
+                  <tr><td>Holt-Winters</td><td>6.25</td><td>7.88</td><td>27.58%</td><td>530 vs 635 (−105)</td></tr>
+                  <tr><td>Weekday average</td><td>6.61</td><td>8.34</td><td>29.16%</td><td>505 vs 635 (−130)</td></tr>
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
             {% if shop == "real" and run.comparison.actual %}
               <h2>February 2024, predicted against what sold</h2>
               <p>Trained through {{ run.comparison.trained_through }}. Each model then guessed {{ run.comparison.start }} to {{ run.comparison.end }}. These eight products sold <strong>{{ run.comparison.actual|intcomma }}</strong> bottles that month. The day-by-day rows add the eight products together.</p>
@@ -87,7 +183,6 @@
                 </table>
               </div>
             {% endif %}
-            <p class="muted">A deep-learning model is not used here. On one or two years of daily sales it often copies the past instead of learning it.</p>
           </div>
         {% elif tab == "details" and stock_form %}
           <div class="calc">
@@ -105,27 +200,64 @@
           <div class="forecast-grid">
             <div class="forecast-main">
               <div class="forecast-kpis">
-                <div>
-                  <p>In stock now</p>
-                  <strong>{{ expanded.product.on_hand }}</strong>
-                  <span>units</span>
-                </div>
-                <div>
-                  <p>Days left</p>
-                  <strong>{% if expanded.days_left != None %}{{ expanded.days_left }}{% else %}30+{% endif %}</strong>
-                  <span>until the {{ expanded.product.on_hand }} on hand run out</span>
-                </div>
-                <div>
-                  <p>Expected sales · 30 days</p>
-                  <strong class="good">{{ expanded.expected|intcomma }}</strong>
-                  <span>units{% if expanded.change != None %} · {% if expanded.change > 0 %}+{% endif %}{{ expanded.change }}% vs last 30 days{% endif %}</span>
-                </div>
+                {% if sales_only %}
+                  <div>
+                    <p>Sold · last 30 days</p>
+                    <strong>{{ expanded.last_30|intcomma }}</strong>
+                    <span>units from the sales file</span>
+                  </div>
+                  <div>
+                    <p>Expected sales · next 30 days</p>
+                    <strong class="good">{{ expanded.expected|intcomma }}</strong>
+                    <span>units</span>
+                  </div>
+                  <div>
+                    <p>Compared with the previous 30 days</p>
+                    <strong>{% if expanded.change == None %}—{% else %}{% if expanded.change > 0 %}+{% endif %}{{ expanded.change }}%{% endif %}</strong>
+                    <span>{% if expanded.change == None %}not enough history{% elif expanded.change > 0 %}higher than the last 30 days{% elif expanded.change < 0 %}lower than the last 30 days{% else %}same as the last 30 days{% endif %}</span>
+                  </div>
+                {% else %}
+                  <div>
+                    <p>In stock now</p>
+                    <strong>{{ expanded.product.on_hand }}</strong>
+                    <span>units</span>
+                  </div>
+                  <div>
+                    <p>Days left</p>
+                    <strong>{% if expanded.days_left != None %}{{ expanded.days_left }}{% else %}30+{% endif %}</strong>
+                    <span>until the {{ expanded.product.on_hand }} on hand run out</span>
+                  </div>
+                  <div>
+                    <p>Expected sales · 30 days</p>
+                    <strong class="good">{{ expanded.expected|intcomma }}</strong>
+                    <span>units{% if expanded.change != None %} · {% if expanded.change > 0 %}+{% endif %}{{ expanded.change }}% vs last 30 days{% endif %}</span>
+                  </div>
+                {% endif %}
               </div>
               {% include "planner/includes/chart.html" %}
               <p class="legend-note"><span class="swatch past"></span> {% if shop == "real" %}Bottles sold{% else %}Past 90 days{% endif %} <span class="swatch next"></span> {% if shop == "real" %}Predicted{% else %}Next 30 days{% endif %}</p>
             </div>
             <aside class="restock">
-              {% if expanded.recommendation %}
+              {% if sales_only %}
+                <h2>Next 30 days</h2>
+                <p>Forecast of units sold. The chart uses <strong>{{ run.chosen_model }}</strong> (evaluation winner).</p>
+                <div class="money">
+                  <div><p>Expected units</p><strong>{{ expanded.expected|intcomma }}</strong></div>
+                  <div><p>Sales value</p><strong>{{ currency }}{{ expanded.potential|floatformat:0|intcomma }}</strong></div>
+                </div>
+                <p class="hint">{{ expanded.expected }} units × {{ currency }}{{ expanded.price|floatformat:2 }}. This is sales value, not profit. {% if shop == "dairy" or shop == "bakery" %}Unit prices are approximate; the source is units sold.{% else %}Last published price.{% endif %}</p>
+                <h2>Inventory planning (assumptions)</h2>
+                <p class="hint">This shop is sales-only — there is no published shelf count. The numbers below are configurable planning assumptions, not stock from the dataset.</p>
+                <div class="money">
+                  <div><p>Assumed on hand</p><strong>{{ inventory.assumed_on_hand|intcomma }}</strong></div>
+                  <div><p>Lead time</p><strong>{{ inventory.lead_time_days }} days</strong></div>
+                  <div><p>Lead-time demand</p><strong>{{ inventory.lead_demand|intcomma }}</strong></div>
+                  <div><p>Safety stock</p><strong>{{ inventory.safety_stock|intcomma }}</strong></div>
+                  <div><p>Reorder point</p><strong>{{ inventory.reorder_point|intcomma }}</strong></div>
+                  <div><p>Suggested order</p><strong>{{ inventory.reorder_qty|intcomma }}</strong></div>
+                </div>
+                <p class="hint">ROP = lead-time demand + safety stock ({{ inventory.safety_pct }}% of lead-time demand). Order = max(0, ROP − assumed on hand).</p>
+              {% elif expanded.recommendation %}
               <div class="restock-top">
                 <h2>Restock plan</h2>
                 <p>By {{ expanded.recommendation.order_by|date:date_fmt }}</p>
@@ -164,10 +296,10 @@
                 <li><i class="k demand"></i> Demand</li>
               </ul>
               <div class="money">
-                <div><p>Purchase cost</p><strong>{% if shop == "real" %}${% else %}₹{% endif %}{{ expanded.recommendation.order_value|floatformat:0|intcomma }}</strong></div>
-                <div><p>Potential sales</p><strong>{% if shop == "real" %}${% else %}₹{% endif %}{{ expanded.potential|floatformat:0|intcomma }}</strong></div>
+                <div><p>Purchase cost</p><strong>{% if shop == "real" or shop == "walmart" %}${% else %}₹{% endif %}{{ expanded.recommendation.order_value|floatformat:0|intcomma }}</strong></div>
+                <div><p>Potential sales</p><strong>{% if shop == "real" or shop == "walmart" %}${% else %}₹{% endif %}{{ expanded.potential|floatformat:0|intcomma }}</strong></div>
               </div>
-              <p class="hint">Up to {{ expanded.expected }} units × {% if shop == "real" %}${% else %}₹{% endif %}{{ expanded.price|floatformat:0 }} selling price. This is sales value, not profit.</p>
+              <p class="hint">Up to {{ expanded.expected }} units × {% if shop == "real" or shop == "walmart" %}${% else %}₹{% endif %}{{ expanded.price|floatformat:2 }} selling price. This is sales value, not profit.</p>
               {% if expanded.recommendation.status == "accepted" %}
                 <p class="added">Added to the plan</p>
               {% elif expanded.recommendation.order_qty %}
@@ -196,6 +328,6 @@
   {% endfor %}
 
   <p class="board-foot">
-    <span>{% if shop == "real" %}Iowa liquor sales · one training year, February 2024 held out. Forecasts can be wrong.{% else %}Nara Studio · sales and stock from Shopify. Forecasts can be wrong. Please review before buying.{% endif %}</span>
+    <span>{% if shop == "walmart" %}Walmart · California. Forecast of units sold. Forecasts can be wrong.{% elif shop == "dairy" %}MEVGAL Dairy · Greece. Forecast of units sold. Forecasts can be wrong.{% elif shop == "bakery" %}French Bakery · France. Forecast of units sold. Forecasts can be wrong.{% else %}Nara Studio · sales and stock from Shopify. Forecasts can be wrong. Please review before buying.{% endif %}</span>
   </p>
 </section>

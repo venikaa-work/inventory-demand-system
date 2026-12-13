@@ -1,20 +1,22 @@
 {% extends "planner/base.html" %}
-{% block title %}{% if shop == "real" %}Real data{% else %}Forecasting{% endif %} · Calendra{% endblock %}
+{% block title %}{% if shop == "walmart" %}Walmart{% elif shop == "dairy" %}Dairy{% elif shop == "bakery" %}Bakery{% else %}Forecasting{% endif %} · Calendra{% endblock %}
 {% block content %}
 {% if not expanded %}
   <section class="card empty">
-    {% if shop == "real" %}
-      <h2>Real shop not loaded</h2>
-      <p>This loads eight liquor products from Iowa’s public sales file. Nara Studio stays as it is.</p>
-      <form method="post" action="{% url 'load_real' %}">
-        {% csrf_token %}
-        <button class="primary" type="submit">Load the real shop</button>
-      </form>
-    {% else %}
+      {% if shop == "walmart" %}
+      <h2>Walmart is not loaded</h2>
+      <p>This reads the public M5 store files already saved in the project. Nara Studio stays as it is.</p>
+      {% elif shop == "dairy" %}
+      <h2>Dairy is not loaded</h2>
+      <p>This reads the MEVGAL dairy sales files already saved in the project. Clothing and Walmart stay as they are.</p>
+      {% elif shop == "bakery" %}
+      <h2>Bakery is not loaded</h2>
+      <p>This reads the French bakery sales file already saved in the project. Other shops stay as they are.</p>
+      {% else %}
       <h2>No products yet</h2>
       <p>Load Nara Studio, or upload a Shopify sales file. The forecast list appears here after that.</p>
       <a class="primary button-link" href="{% url 'data' %}">Open sales data</a>
-    {% endif %}
+      {% endif %}
   </section>
 {% else %}
   {% include "planner/includes/forecast_board.html" %}

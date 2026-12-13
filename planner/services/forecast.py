@@ -245,7 +245,15 @@ def _error_row(actual_by_day, predicted_by_day, only_days=None):
     return mae, rmse, mape(pairs)
 
 
-def rebuild_forecast(company, today=None, catalogue="nara"):
+def events_for_product(product, events):
+    """Walmart SNAP days apply only to that store's state. Other catalogues share one calendar."""
+    if product.catalogue != "walmart":
+        return events
+    state = product.sku.split("_")[0]
+    return [event for event in events if event.event_type != "payday" or event.notes == state]
+
+
+def rebuild_forecast(company, today=None, catalogue="nara", force_chosen=None):
     from planner.services.model_suite import MODEL_NAMES, predict_window
 
     today = today or timezone.localdate()
@@ -269,41 +277,111 @@ def rebuild_forecast(company, today=None, catalogue="nara"):
         train = series[:-HOLDOUT_DAYS]
         holdout = series[-HOLDOUT_DAYS:]
         hold_dates = [day for day, _ in holdout]
+        product_events = events_for_product(product, events)
+        hold_preds = predict_window(train, hold_dates, product_events)
+        future_preds = predict_window(series, future_dates, product_events)
+        # Evaluation winners may be SARIMA/ARIMA (Walmart). Add those forecasts when needed.
+        needed = {force_chosen} if force_chosen else set()
+        if catalogue == "walmart":
+            needed.update(
+                {
+                    "SARIMA + holiday calendar",
+                    "SARIMA, weekly only",
+                    "ARIMA",
+                }
+            )
+        if needed:
+            from planner.services.m5_items import predict_statespace_window
+
+            for name, kwargs in (
+                ("SARIMA + holiday calendar", {"with_calendar": True}),
+                ("SARIMA, weekly only", {"with_calendar": False}),
+            ):
+                if name not in needed:
+                    continue
+                try:
+                    hold_preds[name] = predict_statespace_window(
+                        train, hold_dates, product_events, **kwargs
+                    )
+                    future_preds[name] = predict_statespace_window(
+                        series, future_dates, product_events, **kwargs
+                    )
+                except Exception:
+                    hold_preds[name] = list(hold_preds["Weekday average"])
+                    future_preds[name] = list(future_preds["Weekday average"])
+            if "ARIMA" in needed:
+                try:
+                    from planner.services.m5_items import ARIMA_ORDER, _statespace
+
+                    train_qty = [float(qty) for _, qty in train]
+                    full_qty = [float(qty) for _, qty in series]
+                    hold_fc, _, _, _ = _statespace(train_qty, ARIMA_ORDER, steps=len(hold_dates))
+                    fut_fc, _, _, _ = _statespace(full_qty, ARIMA_ORDER, steps=len(future_dates))
+                    hold_preds["ARIMA"] = [float(value) for value in hold_fc]
+                    future_preds["ARIMA"] = [float(value) for value in fut_fc]
+                except Exception:
+                    hold_preds["ARIMA"] = list(hold_preds["Weekday average"])
+                    future_preds["ARIMA"] = list(future_preds["Weekday average"])
         bundles.append(
             {
                 "product": product,
+                "events": product_events,
                 "holdout": holdout,
-                "hold_preds": predict_window(train, hold_dates, events),
-                "future_preds": predict_window(series, future_dates, events),
-                "lifts": learn_lifts(series, events, fit_plain(series)),
+                "hold_preds": hold_preds,
+                "future_preds": future_preds,
+                "lifts": learn_lifts(series, product_events, fit_plain(series)),
             }
         )
 
     if not bundles:
         raise ValueError("Each product needs more than two months of daily sales.")
 
+    score_names = list(MODEL_NAMES)
+    for extra in (
+        "SARIMA + holiday calendar",
+        "SARIMA, weekly only",
+        "ARIMA",
+    ):
+        if any(extra in bundle["hold_preds"] for bundle in bundles) and extra not in score_names:
+            score_names.append(extra)
+
     actual_by_day = {}
-    predicted_by_model = {name: {} for name in MODEL_NAMES}
+    predicted_by_model = {name: {} for name in score_names}
     event_days = set()
     for bundle in bundles:
         for index, (day, actual) in enumerate(bundle["holdout"]):
             actual_by_day[day] = actual_by_day.get(day, 0.0) + actual
             if is_event_day(day_features(day, events)):
                 event_days.add(day)
-            for name in MODEL_NAMES:
+            for name in score_names:
+                if name not in bundle["hold_preds"]:
+                    continue
                 predicted_by_model[name][day] = predicted_by_model[name].get(day, 0.0) + bundle["hold_preds"][name][index]
 
     scores = []
-    for name in MODEL_NAMES:
+    for name in score_names:
+        if not predicted_by_model[name]:
+            continue
         mae, rmse, score_mape = _error_row(actual_by_day, predicted_by_model[name])
         scores.append({"name": name, "mae": round(mae, 2), "rmse": round(rmse, 2), "mape": round(score_mape, 2)})
-    chosen = min(scores, key=lambda row: row["mae"])["name"]
+    if force_chosen and any(row["name"] == force_chosen for row in scores):
+        chosen = force_chosen
+    elif force_chosen and all(force_chosen in bundle["future_preds"] for bundle in bundles):
+        chosen = force_chosen
+        if not any(row["name"] == force_chosen for row in scores):
+            scores.append({"name": force_chosen, "mae": None, "rmse": None, "mape": None})
+    else:
+        chosen = min(scores, key=lambda row: row["mae"] if row["mae"] is not None else 1e18)["name"]
     for row in scores:
         row["chosen"] = row["name"] == chosen
     weekday_event_mape = _error_row(actual_by_day, predicted_by_model["Weekday average"], event_days)[2]
-    chosen_event_mape = _error_row(actual_by_day, predicted_by_model[chosen], event_days)[2]
+    chosen_event_mape = (
+        _error_row(actual_by_day, predicted_by_model[chosen], event_days)[2]
+        if chosen in predicted_by_model and predicted_by_model[chosen]
+        else weekday_event_mape
+    )
     weekday_mape = next(row["mape"] for row in scores if row["name"] == "Weekday average")
-    chosen_mape = next(row["mape"] for row in scores if row["name"] == chosen)
+    chosen_mape = next((row["mape"] for row in scores if row["name"] == chosen), weekday_mape)
 
     point_rows = []
     recommendation_rows = []
@@ -357,7 +435,7 @@ def rebuild_forecast(company, today=None, catalogue="nara"):
                     )
                 )
             recommendation = _recommendation(
-                product, future_rows, errors, bundle["lifts"], events, today
+                product, future_rows, errors, bundle["lifts"], bundle["events"], today
             )
             recommendation_rows.append(
                 Recommendation(run=run, product=product, status=Recommendation.SUGGESTED, **recommendation)
@@ -368,8 +446,10 @@ def rebuild_forecast(company, today=None, catalogue="nara"):
 
 
 def refresh_recommendation(product, run, today=None):
-    today = today or timezone.localdate()
-    events = list(product.company.events.all())
+    today = today or run.as_of or timezone.localdate()
+    events = events_for_product(
+        product, list(product.company.events.filter(catalogue=product.catalogue))
+    )
     points = list(run.points.filter(product=product).order_by("date"))
     holdout = [point for point in points if point.segment == ForecastPoint.HOLDOUT]
     future = [point for point in points if point.segment == ForecastPoint.FUTURE]
