@@ -263,7 +263,7 @@
                   <div>
                     <p>Difference</p>
                     <strong>{% if expanded.holdout_diff_label == None %}—{% else %}{{ expanded.holdout_diff_label }}{% endif %}</strong>
-                    <span>predicted − actual · units</span>
+                    <span>predicted − actual · whole units</span>
                   </div>
                 {% else %}
                   <div>
@@ -285,7 +285,7 @@
               </div>
               {% include "planner/includes/chart.html" %}
               {% if sales_only %}
-                <p class="legend-note"><span class="swatch past"></span> Actual sold <span class="swatch next"></span> Predicted <span class="swatch shade"></span> Test window (28 days)</p>
+                <p class="legend-note"><span class="swatch past"></span> Actual sold <span class="swatch next"></span> Predicted <span class="swatch shade"></span> Test window (28 days). Counts shown as whole units for ordering.</p>
                 <dl class="error-summary">
                   <div><dt>Actual · 28d</dt><dd>{% if expanded.holdout_sold == None %}—{% else %}{{ expanded.holdout_sold|intcomma }}{% endif %}</dd></div>
                   <div><dt>Predicted · 28d</dt><dd>{% if expanded.holdout_forecast == None %}—{% else %}{{ expanded.holdout_forecast|intcomma }}{% endif %}</dd></div>

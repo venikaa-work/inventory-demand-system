@@ -208,6 +208,13 @@ def _mean_error(rows, predicted_index):
     return mae, rmse, mape
 
 
+def _whole_units(value):
+    """Display / order quantities as whole units (models may still score on floats)."""
+    if value is None:
+        return None
+    return int(round(float(value)))
+
+
 def _plan_for(product, run, today):
     horizon = today + timedelta(days=30)
     expected = 0
@@ -217,7 +224,7 @@ def _plan_for(product, run, today):
     holdout_abs_error = None
     holdout_wape = None
     if run:
-        expected = round(
+        expected = _whole_units(
             sum(
                 run.points.filter(
                     product=product,
@@ -226,15 +233,16 @@ def _plan_for(product, run, today):
                     date__lt=horizon,
                 ).values_list("calendar_qty", flat=True)
             )
-        )
+        ) or 0
         hold_points = list(
             run.points.filter(product=product, segment=ForecastPoint.HOLDOUT).order_by("date")
         )
         if hold_points:
-            holdout_sold = round(sum(float(point.actual_qty or 0) for point in hold_points), 2)
-            holdout_forecast = round(
-                sum(float(point.calendar_qty or 0) for point in hold_points), 2
-            )
+            raw_sold = sum(float(point.actual_qty or 0) for point in hold_points)
+            raw_forecast = sum(float(point.calendar_qty or 0) for point in hold_points)
+            # UI shows whole units for ordering; WAPE still uses raw holdout floats.
+            holdout_sold = _whole_units(raw_sold)
+            holdout_forecast = _whole_units(raw_forecast)
             holdout_residuals = []
             abs_error = 0.0
             for point in hold_points:
@@ -245,26 +253,32 @@ def _plan_for(product, run, today):
                 holdout_residuals.append(
                     {
                         "label": point.date.strftime("%d %b"),
-                        "actual": round(actual, 2),
-                        "predicted": round(predicted, 2),
-                        "residual": round(residual, 2),
+                        "actual": _whole_units(actual),
+                        "predicted": _whole_units(predicted),
+                        "residual": _whole_units(residual),
                     }
                 )
-            holdout_abs_error = round(abs_error, 2)
+            holdout_abs_error = _whole_units(abs_error)
             holdout_wape = (
-                round(100.0 * abs_error / holdout_sold, 2) if holdout_sold else None
+                round(100.0 * abs_error / raw_sold, 2) if raw_sold else None
             )
     holdout_diff = None
     holdout_diff_label = None
     if holdout_sold is not None and holdout_forecast is not None:
-        holdout_diff = round(holdout_forecast - holdout_sold, 2)
-        holdout_diff_label = f"{holdout_diff:+,.2f}".rstrip("0").rstrip(".")
-    last_30 = sum(
-        product.sales.filter(date__gte=today - timedelta(days=30), date__lt=today).values_list(
-            "quantity", flat=True
+        holdout_diff = holdout_forecast - holdout_sold
+        if holdout_diff > 0:
+            holdout_diff_label = f"+{holdout_diff:,}"
+        elif holdout_diff < 0:
+            holdout_diff_label = f"−{abs(holdout_diff):,}"
+        else:
+            holdout_diff_label = "0"
+    last_30 = _whole_units(
+        sum(
+            product.sales.filter(date__gte=today - timedelta(days=30), date__lt=today).values_list(
+                "quantity", flat=True
+            )
         )
-    )
-    last_30 = int(round(last_30)) if last_30 == int(last_30) else round(float(last_30), 2)
+    ) or 0
     change = round(100 * (expected - last_30) / last_30) if last_30 else None
     recommendation = run.recommendations.filter(product=product).first() if run else None
     if recommendation and recommendation.projected_stockout:
@@ -414,17 +428,17 @@ def _story_chart(product, run, today, sales_only=False):
                     chart["todayIndex"] = index
                 if day < hold_start:
                     actual = history_actuals.get(day)
-                    chart["actual"].append(None if actual is None else round(actual, 2))
+                    chart["actual"].append(None if actual is None else _whole_units(actual))
                     chart["forecast"].append(
-                        round(actual, 2)
+                        _whole_units(actual)
                         if actual is not None and day == hold_start - timedelta(days=1)
                         else None
                     )
                 else:
                     actual = hold_actuals.get(day)
-                    chart["actual"].append(None if actual is None else round(actual, 2))
+                    chart["actual"].append(None if actual is None else _whole_units(actual))
                     chart["forecast"].append(
-                        round(forecasts[day], 2) if day in forecasts else None
+                        _whole_units(forecasts[day]) if day in forecasts else None
                     )
                 day += timedelta(days=1)
                 index += 1
