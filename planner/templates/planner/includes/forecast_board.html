@@ -68,6 +68,8 @@
               })();
             </script>
             {% endif %}
+            <h2 class="calc-sub">All products in this catalogue</h2>
+            <p class="hint quiet">Forecast and Sold are the sum across every product. Fair WAPE only includes models that scored every product.</p>
             <div class="table-wrap calc-table">
               <table>
                 <thead>
@@ -96,7 +98,8 @@
                 </tbody>
               </table>
             </div>
-            <h2 class="calc-sub">{{ expanded.product.name }}</h2>
+            <h2 class="calc-sub">{{ expanded.product.name }} only</h2>
+            <p class="hint quiet">Same models, but Forecast and Sold are for this product alone — so the unit totals are smaller than the catalogue table above.</p>
             <div class="table-wrap calc-table">
               <table>
                 <thead>
@@ -252,7 +255,7 @@
               {% include "planner/includes/chart.html" %}
               <p class="legend-note"><span class="swatch past"></span> {% if shop == "real" %}Bottles sold{% else %}Past 90 days{% endif %} <span class="swatch next"></span> {% if shop == "real" %}Predicted{% else %}Next 30 days{% endif %}</p>
             </div>
-            <aside class="restock{% if sales_only %} restock-sales{% endif %}">
+            <aside class="restock restock-sales">
               {% if sales_only %}
                 <div class="restock-top">
                   <h2>Plan</h2>
@@ -270,60 +273,33 @@
                 </dl>
                 <p class="hint quiet">Assumed on hand ≈ half of next-30 expected units; safety = {{ inventory.safety_pct }}% of lead demand.</p>
               {% elif expanded.recommendation %}
-              <div class="restock-top">
-                <h2>Restock plan</h2>
-                <p>By {{ expanded.recommendation.order_by|date:date_fmt }}</p>
-              </div>
-              <p class="supplier">{{ expanded.product.category }} · {{ expanded.product.lead_time_days }}-day delivery</p>
-              <p class="order-label">Units to order</p>
-              <div class="units-box">
-                <strong>{{ expanded.recommendation.order_qty }}</strong>
-                <span>units</span>
-              </div>
-              {% if expanded.recommendation.order_qty %}
-                <ul class="plan-points">
-                  <li>{{ expanded.product.on_hand }} run out on {{ expanded.stockout|date:date_fmt }}</li>
-                  <li>This box arrives on {{ expanded.arrival|date:date_fmt }}</li>
-                  {% if expanded.gap_missed %}
-                    <li>{{ expanded.gap_missed }} sales missed before it arrives</li>
-                    <li>Ordering earlier, by {{ expanded.order_in_time|date:date_fmt }}, would have avoided that</li>
-                  {% endif %}
-                  {% if expanded.covers_until %}
-                    <li>These {{ expanded.recommendation.order_qty }} last until {{ expanded.covers_until|date:date_fmt }}</li>
-                    <li>Next order by {{ expanded.next_order_by|date:date_fmt }}</li>
-                  {% endif %}
-                </ul>
-              {% endif %}
-              <div class="cover">
-                <div class="cover-track">
-                  <span class="cover-stock" style="width: {{ expanded.bar_stock }}%"></span>
-                  <span class="cover-order" style="width: {{ expanded.bar_order }}%"></span>
-                  <i class="cover-demand" style="left: {{ expanded.bar_demand }}%"></i>
+                <div class="restock-top">
+                  <h2>Plan</h2>
+                  <p class="model-chip">{{ run.chosen_model }}</p>
                 </div>
-                <span class="cover-total">{{ expanded.planned }} units</span>
-              </div>
-              <ul class="cover-key">
-                <li><i class="k stock"></i> In stock</li>
-                <li><i class="k order"></i> Order</li>
-                <li><i class="k demand"></i> Demand</li>
-              </ul>
-              <div class="money">
-                <div><p>Purchase cost</p><strong>{% if shop == "real" or shop == "walmart" %}${% else %}₹{% endif %}{{ expanded.recommendation.order_value|floatformat:0|intcomma }}</strong></div>
-                <div><p>Potential sales</p><strong>{% if shop == "real" or shop == "walmart" %}${% else %}₹{% endif %}{{ expanded.potential|floatformat:0|intcomma }}</strong></div>
-              </div>
-              <p class="hint">Up to {{ expanded.expected }} units × {% if shop == "real" or shop == "walmart" %}${% else %}₹{% endif %}{{ expanded.price|floatformat:2 }} selling price. This is sales value, not profit.</p>
-              {% if expanded.recommendation.status == "accepted" %}
-                <p class="added">Added to the plan</p>
-              {% elif expanded.recommendation.order_qty %}
-                <form method="post" action="{% url 'accept' expanded.recommendation.pk %}">
-                  {% csrf_token %}
-                  <button class="commit" type="submit">Add {{ expanded.recommendation.order_qty }} to the plan</button>
-                </form>
+                <dl class="plan-facts">
+                  <div><dt>Expected · 30d</dt><dd>{{ expanded.expected|intcomma }} units</dd></div>
+                  <div><dt>Sales value</dt><dd>{{ currency }}{{ expanded.potential|floatformat:0|intcomma }}</dd></div>
+                  <div><dt>On hand</dt><dd>{{ expanded.product.on_hand|intcomma }} units</dd></div>
+                  <div><dt>Lead time</dt><dd>{{ expanded.product.lead_time_days }}d</dd></div>
+                  <div><dt>Days left</dt><dd>{% if expanded.days_left != None %}{{ expanded.days_left }}d{% else %}30+{% endif %}</dd></div>
+                  <div><dt>Order by</dt><dd>{% if expanded.recommendation.order_qty %}{{ expanded.recommendation.order_by|date:date_fmt }}{% else %}—{% endif %}</dd></div>
+                  <div><dt>Suggested order</dt><dd>{{ expanded.recommendation.order_qty|intcomma }} units</dd></div>
+                  <div><dt>Purchase cost</dt><dd>{{ currency }}{{ expanded.recommendation.order_value|floatformat:0|intcomma }}</dd></div>
+                </dl>
+                <p class="hint quiet">Shelf count is real store stock (edit in Details). Sales value ≈ expected units × selling price, not profit.</p>
+                {% if expanded.recommendation.status == "accepted" %}
+                  <p class="added">Added to the plan</p>
+                {% elif expanded.recommendation.order_qty %}
+                  <form method="post" action="{% url 'accept' expanded.recommendation.pk %}">
+                    {% csrf_token %}
+                    <button class="commit" type="submit">Add {{ expanded.recommendation.order_qty }} to the plan</button>
+                  </form>
+                {% else %}
+                  <p class="added quiet">No order is needed. Stock covers the next month.</p>
+                {% endif %}
               {% else %}
-                <p class="added quiet">No order is needed. Stock covers the next month.</p>
-              {% endif %}
-              {% else %}
-                <h2>Restock plan</h2>
+                <h2>Plan</h2>
                 <p>No reorder has been calculated for this product yet.</p>
               {% endif %}
             </aside>
