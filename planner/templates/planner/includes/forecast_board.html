@@ -218,27 +218,22 @@
         {% else %}
           <div class="forecast-grid">
             <div class="forecast-main">
-              <div class="forecast-kpis{% if sales_only %} forecast-kpis-sales forecast-kpis-4{% endif %}">
+              <div class="forecast-kpis{% if sales_only %} forecast-kpis-sales{% endif %}">
                 {% if sales_only %}
                   <div>
-                    <p>Sold · last 30 days</p>
-                    <strong>{{ expanded.last_30|intcomma }}</strong>
-                    <span>units</span>
-                  </div>
-                  <div>
-                    <p>Expected · next 30 days</p>
-                    <strong class="good">{{ expanded.expected|intcomma }}</strong>
-                    <span>units · prediction</span>
-                  </div>
-                  <div>
-                    <p>Holdout sold · 28 days</p>
+                    <p>Actual sold · test 28 days</p>
                     <strong>{% if expanded.holdout_sold == None %}—{% else %}{{ expanded.holdout_sold|intcomma }}{% endif %}</strong>
-                    <span>units · actual</span>
+                    <span>{% if eval_test_period %}{{ eval_test_period }}{% else %}units{% endif %}</span>
                   </div>
                   <div>
-                    <p>Holdout forecast · 28 days</p>
-                    <strong>{% if expanded.holdout_forecast == None %}—{% else %}{{ expanded.holdout_forecast|intcomma }}{% endif %}</strong>
-                    <span>units · {{ run.chosen_model }}</span>
+                    <p>Predicted · same 28 days</p>
+                    <strong class="good">{% if expanded.holdout_forecast == None %}—{% else %}{{ expanded.holdout_forecast|intcomma }}{% endif %}</strong>
+                    <span>{{ run.chosen_model }}</span>
+                  </div>
+                  <div>
+                    <p>Difference</p>
+                    <strong>{% if expanded.holdout_diff_label == None %}—{% else %}{{ expanded.holdout_diff_label }}{% endif %}</strong>
+                    <span>predicted − actual · units</span>
                   </div>
                 {% else %}
                   <div>
@@ -259,9 +254,11 @@
                 {% endif %}
               </div>
               {% include "planner/includes/chart.html" %}
-              <p class="legend-note"><span class="swatch past"></span> {% if shop == "real" %}Bottles sold{% else %}Past 90 days{% endif %} <span class="swatch next"></span> {% if shop == "real" %}Predicted{% else %}Next 30 days{% endif %}</p>
               {% if sales_only %}
-                <p class="hint quiet">Next 30 is a forward plan after the last sale day in this file, so there is no “actual sold” for that window. Holdout sold vs holdout forecast is the known 28-day test (same window as Calculation).</p>
+                <p class="legend-note"><span class="swatch past"></span> Actual sold <span class="swatch next"></span> Predicted on the test window</p>
+                <p class="hint quiet">We train on the year before the test window, then predict those {{ eval_test_period|default:"28" }} days. Those days already happened in the file, so Forecast shows predicted vs actual side by side. The Plan panel’s forward 30-day figure is only a planning sketch after the last sale day.</p>
+              {% else %}
+                <p class="legend-note"><span class="swatch past"></span> {% if shop == "real" %}Bottles sold{% else %}Past 90 days{% endif %} <span class="swatch next"></span> {% if shop == "real" %}Predicted{% else %}Next 30 days{% endif %}</p>
               {% endif %}
             </div>
             <aside class="restock restock-sales">
@@ -271,16 +268,16 @@
                   <p class="model-chip">{{ run.chosen_model }}</p>
                 </div>
                 <dl class="plan-facts">
-                  <div><dt>Expected · 30d</dt><dd>{{ expanded.expected|intcomma }} units</dd></div>
+                  <div><dt>Test actual · 28d</dt><dd>{% if expanded.holdout_sold == None %}—{% else %}{{ expanded.holdout_sold|intcomma }} units{% endif %}</dd></div>
+                  <div><dt>Test predicted · 28d</dt><dd>{% if expanded.holdout_forecast == None %}—{% else %}{{ expanded.holdout_forecast|intcomma }} units{% endif %}</dd></div>
+                  <div><dt>Forward plan · 30d</dt><dd>{{ expanded.expected|intcomma }} units</dd></div>
                   <div><dt>Sales value</dt><dd>{{ currency }}{{ expanded.potential|floatformat:0|intcomma }}</dd></div>
                   <div><dt>Assumed on hand</dt><dd>{{ inventory.assumed_on_hand|intcomma }} units</dd></div>
                   <div><dt>Lead time</dt><dd>{{ inventory.lead_time_days }}d</dd></div>
-                  <div><dt>Lead demand</dt><dd>{{ inventory.lead_demand|intcomma }} units</dd></div>
-                  <div><dt>Safety stock</dt><dd>{{ inventory.safety_stock|intcomma }} units</dd></div>
                   <div><dt>Reorder point</dt><dd>{{ inventory.reorder_point|intcomma }} units</dd></div>
                   <div><dt>Suggested order</dt><dd>{{ inventory.reorder_qty|intcomma }} units</dd></div>
                 </dl>
-                <p class="hint quiet">Assumed on hand ≈ half of next-30 expected units; safety = {{ inventory.safety_pct }}% of lead demand.</p>
+                <p class="hint quiet">Test actual vs predicted is the verified window. Forward plan is after the file ends (no actual). Assumed on hand ≈ half of that forward plan; safety = {{ inventory.safety_pct }}% of lead demand.</p>
               {% elif expanded.recommendation %}
                 <div class="restock-top">
                   <h2>Plan</h2>

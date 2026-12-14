@@ -75,7 +75,7 @@
         ctx.fillStyle = "#6b7280";
         ctx.font = "12px Inter, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("Today", x, area.top + 12);
+        ctx.fillText(payload.markerLabel || "Today", x, area.top + 12);
         ctx.restore();
       },
     });
@@ -90,7 +90,7 @@
       interaction: { mode: "index", intersect: false },
       plugins: {
         legend: {
-          display: payload.mode !== "story",
+          display: true,
           position: "bottom",
           labels: { boxWidth: 12, font: { family: "Inter, sans-serif" } },
         },

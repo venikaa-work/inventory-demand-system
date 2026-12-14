@@ -12,20 +12,17 @@
   </span>
   {% if sales_only %}
     <span class="item-stat">
-      <b>{{ row.last_30|intcomma }} sold</b>
-      <small>last 30 days</small>
+      <b>{% if row.holdout_sold == None %}—{% else %}{{ row.holdout_sold|intcomma }}{% endif %} actual</b>
+      <small>test 28 days</small>
     </span>
     <span class="item-stat">
-      <b>{{ row.expected|intcomma }} expected</b>
-      <small>next 30 days</small>
+      <b>{% if row.holdout_forecast == None %}—{% else %}{{ row.holdout_forecast|intcomma }}{% endif %} predicted</b>
+      <small>same 28 days</small>
     </span>
     <span class="item-stat">
-      {% if row.holdout_sold != None %}
-        <b>{{ row.holdout_sold|intcomma }} holdout</b>
-        <small>{% if row.holdout_forecast != None %}model {{ row.holdout_forecast|intcomma }}{% else %}actual · 28 days{% endif %}</small>
-      {% elif row.change != None %}
-        <b>{% if row.change > 0 %}+{% endif %}{{ row.change }}%</b>
-        <small>vs the previous 30 days</small>
+      {% if row.holdout_diff_label != None %}
+        <b>{{ row.holdout_diff_label }}</b>
+        <small>predicted − actual</small>
       {% endif %}
     </span>
     <span class="item-action">

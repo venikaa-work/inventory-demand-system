@@ -189,6 +189,11 @@ def _plan_for(product, run, today):
         if hold_rows:
             holdout_sold = round(sum(actual or 0 for actual, _ in hold_rows))
             holdout_forecast = round(sum(pred or 0 for _, pred in hold_rows))
+    holdout_diff = None
+    holdout_diff_label = None
+    if holdout_sold is not None and holdout_forecast is not None:
+        holdout_diff = holdout_forecast - holdout_sold
+        holdout_diff_label = f"{holdout_diff:+,}"
     last_30 = sum(
         product.sales.filter(date__gte=today - timedelta(days=30), date__lt=today).values_list(
             "quantity", flat=True
@@ -218,6 +223,8 @@ def _plan_for(product, run, today):
         "last_30": last_30,
         "holdout_sold": holdout_sold,
         "holdout_forecast": holdout_forecast,
+        "holdout_diff": holdout_diff,
+        "holdout_diff_label": holdout_diff_label,
         "change": change,
         "days_left": days_left,
         "recommendation": recommendation,
@@ -300,10 +307,57 @@ def _sorted_plans(products, run, today):
     return rows
 
 
-def _story_chart(product, run, today):
-    chart = {"labels": [], "actual": [], "forecast": [], "mode": "story", "todayIndex": None}
+def _story_chart(product, run, today, sales_only=False):
+    chart = {
+        "labels": [],
+        "actual": [],
+        "forecast": [],
+        "mode": "story",
+        "todayIndex": None,
+        "markerLabel": "Today",
+    }
     if not run:
         return chart
+
+    # Sales-only catalogues: chart the known test window (predicted vs actual),
+    # not the empty month after the file ends.
+    if sales_only:
+        hold_points = list(
+            run.points.filter(product=product, segment=ForecastPoint.HOLDOUT).order_by("date")
+        )
+        if hold_points:
+            hold_start = hold_points[0].date
+            hold_end = hold_points[-1].date
+            history_start = hold_start - timedelta(days=90)
+            forecasts = {point.date: point.calendar_qty for point in hold_points}
+            actuals = {
+                sale.date: sale.quantity
+                for sale in product.sales.filter(date__gte=history_start, date__lte=hold_end)
+            }
+            index = 0
+            day = history_start
+            while day <= hold_end:
+                chart["labels"].append(day.strftime("%d %b"))
+                if day == hold_start:
+                    chart["todayIndex"] = index
+                chart["actual"].append(actuals.get(day))
+                if day < hold_start:
+                    chart["forecast"].append(
+                        actuals.get(day) if day == hold_start - timedelta(days=1) else None
+                    )
+                else:
+                    chart["forecast"].append(
+                        round(forecasts[day]) if day in forecasts else None
+                    )
+                day += timedelta(days=1)
+                index += 1
+            chart["actualLabel"] = "Actual sold"
+            chart["forecastLabel"] = "Predicted"
+            chart["markerLabel"] = "Test starts"
+            chart["holdoutStart"] = hold_start.isoformat()
+            chart["holdoutEnd"] = hold_end.isoformat()
+            return chart
+
     history_start = today - timedelta(days=90)
     end = today + timedelta(days=29)
     actuals = {
@@ -470,7 +524,9 @@ def _render_forecast(request, catalogue):
     context["others"] = rows[1:] if rows else []
     context["tab"] = "forecast"
     if rows:
-        context["chart"] = _story_chart(rows[0]["product"], run, today)
+        context["chart"] = _story_chart(
+            rows[0]["product"], run, today, sales_only=catalogue in SALES_ONLY
+        )
         context.update(_catalogue_panels(rows[0]["product"], catalogue))
         if catalogue in SALES_ONLY:
             context["inventory"] = _inventory_assumptions(rows[0])
@@ -541,7 +597,7 @@ def _render_product(request, pk, catalogue):
     run = company.forecast_runs.filter(catalogue=catalogue).first()
     today = run.as_of if run and run.as_of else timezone.localdate()
     plan = _plan_for(product, run, today) if run else None
-    chart = _story_chart(product, run, today)
+    chart = _story_chart(product, run, today, sales_only=catalogue in SALES_ONLY)
     others = []
     if run:
         others = [

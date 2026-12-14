@@ -222,7 +222,6 @@ input, select {
 .sheet-body { padding: 0.15rem 1.2rem 1.15rem; border-top: 1px solid #f2f3f5; }
 .forecast-grid { display: grid; grid-template-columns: 1.55fr 0.82fr; gap: 1.3rem; align-items: start; }
 .forecast-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8rem; margin: 0.15rem 0 0.2rem; }
-.forecast-kpis-4 { grid-template-columns: repeat(4, 1fr); }
 .forecast-kpis p, .money p, .order-label { margin: 0; color: var(--muted); font-size: 0.84rem; }
 .forecast-kpis strong { display: block; margin: 0.12rem 0; font-size: 1.85rem; font-weight: 650; line-height: 1; }
 .forecast-kpis-sales strong {
@@ -510,7 +509,6 @@ input, select {
 
 @media (max-width: 980px) {
   .shell, .split, .auth, .stat-grid, .stat-grid.three, .forecast-grid, .item-row, .cal-grid, .detail-form { grid-template-columns: 1fr; }
-  .forecast-kpis-4 { grid-template-columns: 1fr 1fr; }
   .sidebar { position: sticky; top: 0; }
   .auth-copy h1, h1 { font-size: 2rem; }
   .sidebar nav { flex-direction: row; flex-wrap: wrap; }
