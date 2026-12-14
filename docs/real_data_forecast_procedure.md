@@ -269,6 +269,8 @@ Reported only; **models were not retuned** to remove bias.
 
 **Pharmacy audit (procedure):** chronological 365+28 split; common test calendar 2019-09-11 → 2019-10-08 for all six ATC groups; missing calendar days filled with 0 before the window; all models scored on the same products/period except SARIMA + holiday (fails all six — no calendar exog). Winner via `evaluation_winner()` = Ridge (vol. WAPE 39.74%, `products_failed=0`), matching Forecast `chart_model` / `force_chosen`.
 
+**Pharmacy Forecast ↔ Calculation consistency:** `Sale.quantity` is a float field. Pharmacy loads decimal POS units (no `int(round)`). After rebuild, HOLDOUT `actual_qty` / `calendar_qty` are stamped from the same evaluation arrays as Calculation, so Forecast KPIs/residuals match the scored JSON.
+
 ---
 
 ## 9. Artefacts / commands

@@ -38,7 +38,7 @@ class Product(models.Model):
 class Sale(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="sales")
     date = models.DateField()
-    quantity = models.PositiveIntegerField()
+    quantity = models.FloatField()
 
     class Meta:
         constraints = [

@@ -185,7 +185,8 @@ def load_pharmacy_catalog(company):
         for spec in CATALOG:
             product = saved[spec["sku"]]
             for day, qty in _window(series_by_code[spec["code"]]):
-                sales.append(Sale(product=product, date=day, quantity=max(int(round(qty)), 0)))
+                # Keep decimal POS units so Forecast holdout actuals match Calculation.
+                sales.append(Sale(product=product, date=day, quantity=max(float(qty), 0.0)))
         Sale.objects.bulk_create(sales, batch_size=2000)
     winner = evaluation_winner(payload)
     payload["chart_model"] = winner
@@ -197,4 +198,42 @@ def load_pharmacy_catalog(company):
     )
     RESULT_PATH.write_text(json.dumps(payload, indent=2))
     run = rebuild_forecast(company, today=AS_OF, catalogue="pharmacy", force_chosen=winner)
+    _align_holdout_with_evaluation(run, payload, series_by_code, winner)
     return payload, run
+
+
+def _align_holdout_with_evaluation(run, payload, series_by_code, winner):
+    """Stamp HOLDOUT points with the same actual/predicted arrays as Calculation.
+
+    Rebuild already fits the winner, but Forecast KPIs must match the evaluation
+    JSON exactly (including decimal actuals and the scored forecast path).
+    """
+    from planner.models import ForecastPoint
+
+    if not winner or run is None:
+        return
+    by_sku = {row["sku"]: row for row in payload.get("products", [])}
+    updates = []
+    for product in run.company.products.filter(catalogue="pharmacy"):
+        detail = by_sku.get(product.sku)
+        if not detail:
+            continue
+        block = (detail.get("models") or {}).get(winner) or {}
+        forecast = block.get("forecast")
+        if not forecast:
+            continue
+        window = _window(series_by_code[detail["atc"]])
+        actuals = [float(qty) for _, qty in window[-HOLDOUT_DAYS:]]
+        if len(actuals) != len(forecast):
+            continue
+        points = list(
+            run.points.filter(product=product, segment=ForecastPoint.HOLDOUT).order_by("date")
+        )
+        if len(points) != len(forecast):
+            continue
+        for point, actual, predicted in zip(points, actuals, forecast):
+            point.actual_qty = float(actual)
+            point.calendar_qty = float(predicted)
+            updates.append(point)
+    if updates:
+        ForecastPoint.objects.bulk_update(updates, ["actual_qty", "calendar_qty"], batch_size=500)

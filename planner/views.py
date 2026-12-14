@@ -188,8 +188,10 @@ def _plan_for(product, run, today):
             run.points.filter(product=product, segment=ForecastPoint.HOLDOUT).order_by("date")
         )
         if hold_points:
-            holdout_sold = round(sum(point.actual_qty or 0 for point in hold_points))
-            holdout_forecast = round(sum(point.calendar_qty or 0 for point in hold_points))
+            holdout_sold = round(sum(float(point.actual_qty or 0) for point in hold_points), 2)
+            holdout_forecast = round(
+                sum(float(point.calendar_qty or 0) for point in hold_points), 2
+            )
             holdout_residuals = []
             abs_error = 0.0
             for point in hold_points:
@@ -205,20 +207,21 @@ def _plan_for(product, run, today):
                         "residual": round(residual, 2),
                     }
                 )
-            holdout_abs_error = round(abs_error)
+            holdout_abs_error = round(abs_error, 2)
             holdout_wape = (
                 round(100.0 * abs_error / holdout_sold, 2) if holdout_sold else None
             )
     holdout_diff = None
     holdout_diff_label = None
     if holdout_sold is not None and holdout_forecast is not None:
-        holdout_diff = holdout_forecast - holdout_sold
-        holdout_diff_label = f"{holdout_diff:+,}"
+        holdout_diff = round(holdout_forecast - holdout_sold, 2)
+        holdout_diff_label = f"{holdout_diff:+,.2f}".rstrip("0").rstrip(".")
     last_30 = sum(
         product.sales.filter(date__gte=today - timedelta(days=30), date__lt=today).values_list(
             "quantity", flat=True
         )
     )
+    last_30 = int(round(last_30)) if last_30 == int(last_30) else round(float(last_30), 2)
     change = round(100 * (expected - last_30) / last_30) if last_30 else None
     recommendation = run.recommendations.filter(product=product).first() if run else None
     if recommendation and recommendation.projected_stockout:
@@ -352,10 +355,13 @@ def _story_chart(product, run, today, sales_only=False):
             hold_start = hold_points[0].date
             hold_end = hold_points[-1].date
             history_start = hold_start - timedelta(days=90)
-            forecasts = {point.date: point.calendar_qty for point in hold_points}
-            actuals = {
-                sale.date: sale.quantity
-                for sale in product.sales.filter(date__gte=history_start, date__lte=hold_end)
+            forecasts = {point.date: float(point.calendar_qty) for point in hold_points}
+            hold_actuals = {
+                point.date: float(point.actual_qty or 0) for point in hold_points
+            }
+            history_actuals = {
+                sale.date: float(sale.quantity)
+                for sale in product.sales.filter(date__gte=history_start, date__lt=hold_start)
             }
             index = 0
             day = history_start
@@ -363,14 +369,19 @@ def _story_chart(product, run, today, sales_only=False):
                 chart["labels"].append(day.strftime("%d %b"))
                 if day == hold_start:
                     chart["todayIndex"] = index
-                chart["actual"].append(actuals.get(day))
                 if day < hold_start:
+                    actual = history_actuals.get(day)
+                    chart["actual"].append(None if actual is None else round(actual, 2))
                     chart["forecast"].append(
-                        actuals.get(day) if day == hold_start - timedelta(days=1) else None
+                        round(actual, 2)
+                        if actual is not None and day == hold_start - timedelta(days=1)
+                        else None
                     )
                 else:
+                    actual = hold_actuals.get(day)
+                    chart["actual"].append(None if actual is None else round(actual, 2))
                     chart["forecast"].append(
-                        round(forecasts[day]) if day in forecasts else None
+                        round(forecasts[day], 2) if day in forecasts else None
                     )
                 day += timedelta(days=1)
                 index += 1
