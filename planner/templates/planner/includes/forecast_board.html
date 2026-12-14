@@ -31,24 +31,8 @@
             <div class="calc-head">
               <div>
                 <h2>Model comparison</h2>
-                <p class="calc-meta">Train 365 days · test 28 days{% if eval_test_period %} · {{ eval_test_period }}{% endif %} · chart <strong>{{ run.chosen_model }}</strong>{% if eval_chart_model and eval_chart_model != run.chosen_model %} · locked winner <strong>{{ eval_chart_model }}</strong>{% endif %}</p>
+                {% if eval_test_period %}<p class="calc-meta">{{ eval_test_period }}</p>{% endif %}
               </div>
-              {% if chart_model_choices %}
-              <form class="model-switch" method="post" action="{% url 'switch_chart_model' shop %}">
-                {% csrf_token %}
-                <input type="hidden" name="product" value="{{ expanded.product.pk }}">
-                <input type="hidden" name="tab" value="calculation">
-                <label>
-                  <span>Chart model</span>
-                  <select name="model">
-                    {% for name in chart_model_choices %}
-                      <option value="{{ name }}" {% if name == run.chosen_model %}selected{% endif %}>{{ name }}</option>
-                    {% endfor %}
-                  </select>
-                </label>
-                <button class="secondary" type="submit">Apply</button>
-              </form>
-              {% endif %}
             </div>
 
             <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -116,8 +100,8 @@
                 </thead>
                 <tbody>
                   {% for row in ca2_models %}
-                    <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
-                      <td class="model-cell">{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}{% if row.error %} <span class="badge-fail">fail</span>{% endif %}</td>
+                    <tr {% if row.name == eval_chart_model %}class="used"{% endif %}>
+                      <td class="model-cell">{{ row.name }}{% if row.name == eval_chart_model %} <span class="badge-chart">best</span>{% endif %}{% if row.error %} <span class="badge-fail">fail</span>{% endif %}</td>
                       <td class="num-cell">{% if row.train_wape == None %}—{% else %}{{ row.train_wape }}%{% endif %}</td>
                       <td class="num-cell">{% if row.mae == None %}—{% else %}{{ row.mae|floatformat:2 }}{% endif %}</td>
                       <td class="num-cell">{% if row.rmse == None %}—{% else %}{{ row.rmse|floatformat:2 }}{% endif %}</td>
@@ -179,8 +163,8 @@
                 </thead>
                 <tbody>
                   {% for row in ca2_summary %}
-                    <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
-                      <td class="model-cell">{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}{% if row.products_failed %} <span class="badge-fail" title="{{ row.failed_products|join:', ' }}">fail {{ row.products_failed }}</span>{% endif %}</td>
+                    <tr {% if row.name == eval_chart_model %}class="used"{% endif %}>
+                      <td class="model-cell">{{ row.name }}{% if row.name == eval_chart_model %} <span class="badge-chart">best</span>{% endif %}{% if row.products_failed %} <span class="badge-fail" title="{{ row.failed_products|join:', ' }}">fail {{ row.products_failed }}</span>{% endif %}</td>
                       <td class="num-cell">{% if row.mean_train_wape == None %}—{% else %}{{ row.mean_train_wape }}%{% endif %}</td>
                       <td class="num-cell">{% if row.volume_weighted_wape == None %}—{% else %}{{ row.volume_weighted_wape }}%{% endif %}</td>
                       <td class="num-cell">{% if row.fair_volume_weighted_wape == None %}—{% else %}{{ row.fair_volume_weighted_wape }}%{% endif %}</td>
@@ -224,6 +208,19 @@
             </form>
           </div>
         {% else %}
+          {% if sales_only and chart_model_choices %}
+          <form class="model-switch subtle" method="post" action="{% url 'switch_chart_model' shop %}">
+            {% csrf_token %}
+            <input type="hidden" name="product" value="{{ expanded.product.pk }}">
+            <input type="hidden" name="tab" value="forecast">
+            <label for="forecast-model-select">View as</label>
+            <select id="forecast-model-select" name="model" onchange="this.form.submit()">
+              {% for name in chart_model_choices %}
+                <option value="{{ name }}" {% if name == run.chosen_model %}selected{% endif %}>{{ name }}</option>
+              {% endfor %}
+            </select>
+          </form>
+          {% endif %}
           <div class="forecast-grid">
             <div class="forecast-main">
               <div class="forecast-kpis{% if sales_only %} forecast-kpis-sales{% endif %}">
@@ -280,22 +277,6 @@
                   <h2>Plan</h2>
                   <p class="model-chip">{{ run.chosen_model }}</p>
                 </div>
-                {% if chart_model_choices %}
-                <form class="model-switch compact" method="post" action="{% url 'switch_chart_model' shop %}">
-                  {% csrf_token %}
-                  <input type="hidden" name="product" value="{{ expanded.product.pk }}">
-                  <input type="hidden" name="tab" value="forecast">
-                  <label>
-                    <span>Chart model</span>
-                    <select name="model">
-                      {% for name in chart_model_choices %}
-                        <option value="{{ name }}" {% if name == run.chosen_model %}selected{% endif %}>{{ name }}</option>
-                      {% endfor %}
-                    </select>
-                  </label>
-                  <button class="secondary" type="submit">Apply</button>
-                </form>
-                {% endif %}
                 <dl class="plan-facts">
                   <div><dt>WAPE · 28d</dt><dd>{% if expanded.holdout_wape == None %}—{% else %}{{ expanded.holdout_wape }}%{% endif %}</dd></div>
                   <div><dt>Forward plan · 30d</dt><dd>{{ expanded.expected|intcomma }} units</dd></div>
@@ -303,7 +284,6 @@
                   <div><dt>Lead time</dt><dd>{{ inventory.lead_time_days }}d</dd></div>
                   <div><dt>Suggested order</dt><dd>{{ inventory.reorder_qty|intcomma }} units</dd></div>
                 </dl>
-                <p class="hint quiet">Sales-only file: assumed stock ≈ half of forward plan; safety = {{ inventory.safety_pct }}% of lead demand. Review before buying.</p>
               {% elif expanded.recommendation %}
                 <div class="restock-top">
                   <h2>Plan</h2>
