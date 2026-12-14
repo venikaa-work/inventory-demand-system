@@ -258,7 +258,26 @@ Averages across products in each catalogue (train segment of the evaluation wind
 
 ---
 
-## 8.2 Bias check (winner forecasts vs test sold) — no config change
+## 8.2 Training-length sensitivity (90 / 180 / 365)
+
+Offline experiment in `data/train_length_ablation.json`, also shown on the **Calculation** tab as “Training length check”.
+
+- Fixed 28-day test window per shop; frozen evaluation winner only.
+- Does **not** change the default chart model or Forecast holdout (still 365-day evaluation).
+- Result: longer history lowers volume WAPE on all four shops; Bakery is most sensitive to short windows.
+
+| Shop | WAPE @90 | WAPE @180 | WAPE @365 | Δ90 vs 365 |
+|---|---:|---:|---:|---:|
+| Dairy / Ridge | 20.36 | 17.22 | 14.72 | +5.64 pp |
+| Bakery / Ridge | 57.56 | 35.06 | 19.83 | +37.73 pp |
+| Pharmacy / Ridge | 47.24 | 45.11 | 39.74 | +7.50 pp |
+| Walmart / SARIMA+holiday | 61.45 | 59.31 | 56.93 | +4.52 pp |
+
+Re-run (optional): `manage.py run_train_length_ablation` — writes only the ablation JSON.
+
+---
+
+## 8.3 Bias check (winner forecasts vs test sold) — no config change
 
 Reported only; **models were not retuned** to remove bias.
 

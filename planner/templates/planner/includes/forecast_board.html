@@ -98,6 +98,36 @@
                 </tbody>
               </table>
             </div>
+            {% if train_length_rows %}
+            <h2 class="calc-sub">Training length check</h2>
+            <p class="hint quiet">{{ train_length_note }} Model: <strong>{{ train_length_winner }}</strong>. Shorter windows are a sensitivity test, not a new default.</p>
+            <div class="table-wrap calc-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Train days</th>
+                    <th>Test MAE</th>
+                    <th>Test RMSE</th>
+                    <th>Test WAPE</th>
+                    <th>vs 365-day WAPE</th>
+                    <th>Failed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in train_length_rows %}
+                    <tr {% if row.is_default %}class="used"{% endif %}>
+                      <td class="model-cell">{{ row.train_days }}{% if row.is_default %} <span class="badge-chart">default</span>{% endif %}</td>
+                      <td class="num-cell">{% if row.mae == None %}—{% else %}{{ row.mae|floatformat:2 }}{% endif %}</td>
+                      <td class="num-cell">{% if row.rmse == None %}—{% else %}{{ row.rmse|floatformat:2 }}{% endif %}</td>
+                      <td class="num-cell">{% if row.wape == None %}—{% else %}{{ row.wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.delta_vs_365 == None %}—{% elif row.delta_vs_365 > 0 %}+{{ row.delta_vs_365 }} pp{% elif row.delta_vs_365 < 0 %}{{ row.delta_vs_365 }} pp{% else %}0 pp{% endif %}</td>
+                      <td class="num-cell">{{ row.failed }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
             <h2 class="calc-sub">{{ expanded.product.name }} only</h2>
             <p class="hint quiet">Same models, but Forecast and Sold are for this product alone — so the unit totals are smaller than the catalogue table above.</p>
             <div class="table-wrap calc-table">

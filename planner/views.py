@@ -20,6 +20,7 @@ from planner.services import dairy as dairy_service
 from planner.services import pharmacy as pharmacy_service
 from planner.services.m5_items import RESULT_PATH as WALMART_RESULT_PATH
 from planner.services.m5_items import item_id_for_sku as walmart_item_id_for_sku
+from planner.services.train_length_ablation import OUTPUT_PATH as TRAIN_LENGTH_ABLATION_PATH
 from planner.services.upload import import_sales
 
 SALES_ONLY = frozenset({"walmart", "dairy", "bakery", "pharmacy"})
@@ -128,16 +129,58 @@ def _score_panels(product, result_path, item_id_fn):
     }
 
 
+def _train_length_rows(catalogue):
+    """Read-only ablation table for Calculation. Does not change winners or Forecast."""
+    empty = {"train_length_rows": [], "train_length_winner": "", "train_length_note": ""}
+    if catalogue not in SALES_ONLY or not TRAIN_LENGTH_ABLATION_PATH.exists():
+        return empty
+    payload = json.loads(TRAIN_LENGTH_ABLATION_PATH.read_text())
+    block = (payload.get("datasets") or {}).get(catalogue)
+    if not block:
+        return empty
+    baseline = (block.get("by_train_days") or {}).get("365") or {}
+    baseline_wape = baseline.get("volume_weighted_wape")
+    rows = []
+    for days in ("90", "180", "365"):
+        row = (block.get("by_train_days") or {}).get(days) or {}
+        wape = row.get("volume_weighted_wape")
+        delta = None
+        if baseline_wape is not None and wape is not None:
+            delta = round(wape - baseline_wape, 2)
+        rows.append(
+            {
+                "train_days": int(days),
+                "mae": row.get("mean_mae"),
+                "rmse": row.get("mean_rmse"),
+                "wape": wape,
+                "delta_vs_365": delta,
+                "failed": row.get("products_failed") or 0,
+                "is_default": days == "365",
+            }
+        )
+    return {
+        "train_length_rows": rows,
+        "train_length_winner": block.get("winner") or "",
+        "train_length_note": (
+            "Same 28-day test window as above; only the training length changes. "
+            "The chart and Forecast tab still use the 365-day evaluation winner."
+        ),
+    }
+
+
 def _catalogue_panels(product, catalogue):
+    panels = {}
     if catalogue == "walmart":
-        return _score_panels(product, WALMART_RESULT_PATH, walmart_item_id_for_sku)
-    if catalogue == "dairy":
-        return _score_panels(product, dairy_service.RESULT_PATH, dairy_service.item_id_for_sku)
-    if catalogue == "bakery":
-        return _score_panels(product, bakery_service.RESULT_PATH, bakery_service.item_id_for_sku)
-    if catalogue == "pharmacy":
-        return _score_panels(product, pharmacy_service.RESULT_PATH, pharmacy_service.item_id_for_sku)
-    return {}
+        panels = _score_panels(product, WALMART_RESULT_PATH, walmart_item_id_for_sku)
+    elif catalogue == "dairy":
+        panels = _score_panels(product, dairy_service.RESULT_PATH, dairy_service.item_id_for_sku)
+    elif catalogue == "bakery":
+        panels = _score_panels(product, bakery_service.RESULT_PATH, bakery_service.item_id_for_sku)
+    elif catalogue == "pharmacy":
+        panels = _score_panels(product, pharmacy_service.RESULT_PATH, pharmacy_service.item_id_for_sku)
+    if panels:
+        panels.update(_train_length_rows(catalogue))
+    return panels
 
 
 def signup(request):
