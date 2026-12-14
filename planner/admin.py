@@ -2,7 +2,7 @@ from django.contrib import admin
 
 from planner.models import CalendarEvent, Company, ForecastRun, Product, Recommendation, Sale
 
-admin.site.site_header = "Calendra admin"
+admin.site.site_header = "Inventra admin"
 
 
 @admin.register(Company)

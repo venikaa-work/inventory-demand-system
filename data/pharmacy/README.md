@@ -4,7 +4,7 @@ Source: Milan Zdravković, *Pharma sales data* (Kaggle).
 Built from ~600,000 POS lines at one pharmacy, 2014–2019, resampled daily.  
 Licence: CC BY-NC 4.0 (fine for a student project; not for commercial resale).
 
-`salesdaily.csv` is the published daily file. Calendra scores six WHO ATC groups:
+`salesdaily.csv` is the published daily file. Inventra scores six WHO ATC groups:
 
 | Code | Display name | Role in the mix |
 |------|----------------|-----------------|

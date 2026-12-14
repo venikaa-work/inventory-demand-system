@@ -147,7 +147,7 @@ def signup(request):
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
-        messages.success(request, "Account created. Open Forecasting or Datasets to get started.")
+        messages.success(request, "Account created. Open Clothing or Datasets to get started.")
         return redirect("dashboard")
     return render(request, "planner/signup.html", {"form": form})
 
@@ -664,9 +664,9 @@ def datasets_page(request):
     datasets = [
         pack(
             "nara",
-            "Forecasting",
+            "Clothing",
             "Nara clothing",
-            "Synthetic / demo clothing daily sales used on the Forecasting page.",
+            "Synthetic / demo clothing daily sales used on the Clothing catalogue page.",
             "10 products",
             "About 22 months of daily sales",
             "Hidden 28-day holdout",
@@ -699,7 +699,7 @@ def datasets_page(request):
             "bakery",
             "Bakery",
             "French bakery tickets",
-            "Real boulangerie ticket log plus the eight-product window Calendra scores on.",
+            "Real boulangerie ticket log plus the eight-product window Inventra scores on.",
             "8 products (from full ticket file)",
             "365 days · 3 Sep 2021 → 2 Sep 2022",
             "28 days · 3 → 30 Sep 2022",

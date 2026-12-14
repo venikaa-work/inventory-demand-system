@@ -1,5 +1,5 @@
 {% extends "planner/base.html" %}
-{% block title %}{% if shop == "walmart" %}Walmart{% elif shop == "dairy" %}Dairy{% elif shop == "bakery" %}Bakery{% elif shop == "pharmacy" %}Pharmacy{% else %}Forecasting{% endif %} · Calendra{% endblock %}
+{% block title %}{% if shop == "walmart" %}Walmart{% elif shop == "dairy" %}Dairy{% elif shop == "bakery" %}Bakery{% elif shop == "pharmacy" %}Pharmacy{% else %}Clothing{% endif %} · Inventra{% endblock %}
 {% block content %}
 {% if not expanded %}
   <section class="card empty">
@@ -16,8 +16,8 @@
       <h2>Pharmacy is not loaded</h2>
       <p>This reads the pharmacy ATC daily sales file already saved in the project. Other shops stay as they are.</p>
       {% else %}
-      <h2>No products yet</h2>
-      <p>Load Nara Studio, or upload a Shopify sales file. The forecast list appears here after that.</p>
+      <h2>Clothing is not loaded</h2>
+      <p>Load the Nara clothing catalogue from Datasets, or upload a Shopify sales file.</p>
       <a class="primary button-link" href="{% url 'datasets' %}">Open datasets</a>
       {% endif %}
   </section>

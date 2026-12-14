@@ -4,29 +4,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Calendra{% endblock %}</title>
+  <title>{% block title %}Inventra{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'planner/app.css' %}?v=8">
+  <link rel="stylesheet" href="{% static 'planner/app.css' %}?v=10">
 </head>
 <body>
   {% if user.is_authenticated %}
   <div class="shell">
     <aside class="sidebar">
       <a class="brand" href="{% url 'dashboard' %}">
-        <span class="brand-mark">C</span>
-        <strong>Calendra</strong>
+        <span class="brand-mark">I</span>
+        <strong>Inventra</strong>
       </a>
-      <p class="nav-label">Tools</p>
+      <p class="nav-label">Catalogues</p>
       <nav>
-        <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" or request.resolver_match.url_name == "product" %}class="active"{% endif %}>Forecasting</a>
+        <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" or request.resolver_match.url_name == "product" %}class="active"{% endif %}>Clothing</a>
         <a href="{% url 'walmart' %}" {% if request.resolver_match.url_name == "walmart" or request.resolver_match.url_name == "walmart_product" or request.resolver_match.url_name == "m5_items" %}class="active"{% endif %}>Walmart</a>
         <a href="{% url 'dairy' %}" {% if request.resolver_match.url_name == "dairy" or request.resolver_match.url_name == "dairy_product" %}class="active"{% endif %}>Dairy</a>
         <a href="{% url 'bakery' %}" {% if request.resolver_match.url_name == "bakery" or request.resolver_match.url_name == "bakery_product" %}class="active"{% endif %}>Bakery</a>
         <a href="{% url 'pharmacy' %}" {% if request.resolver_match.url_name == "pharmacy" or request.resolver_match.url_name == "pharmacy_product" %}class="active"{% endif %}>Pharmacy</a>
-        <a href="{% url 'calendar' %}" {% if request.resolver_match.url_name == "calendar" %}class="active"{% endif %}>Holidays</a>
-        <a href="{% url 'roadmap' %}" {% if request.resolver_match.url_name == "roadmap" %}class="active"{% endif %}>What's next</a>
         <a href="{% url 'datasets' %}" {% if request.resolver_match.url_name == "datasets" %}class="active"{% endif %}>Datasets</a>
       </nav>
       <div class="sidebar-foot">
@@ -59,7 +57,7 @@
           <span>{{ company.name|slice:":1" }}</span>
           <div>
             <p>{{ company.name }}</p>
-            <small>Shopify · {{ company.city }}</small>
+            <small>Clothing · {{ company.city }}</small>
           </div>
           {% endif %}
         </div>

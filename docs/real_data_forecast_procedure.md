@@ -1,8 +1,8 @@
-# Calendra — Real-data forecasting procedure (Walmart, Dairy, Bakery, Pharmacy)
+# Inventra — Real-data forecasting procedure (Walmart, Dairy, Bakery, Pharmacy)
 
 Updated after external review. This note documents the evaluation protocol, model suite, train-vs-test checks, chart alignment, known limitations, and inventory-assumption module.
 
-**App:** Calendra (Django)  
+**App:** Inventra (Django)  
 **Shops:** `/walmart/`, `/dairy/`, `/bakery/`, `/pharmacy/` (local demo server)  
 Clothing (Nara) is a separate synthetic catalogue and is not scored in this bake-off.
 

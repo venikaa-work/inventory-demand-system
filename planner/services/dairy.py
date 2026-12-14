@@ -20,7 +20,8 @@ from planner.services.m5_items import (
 
 SOURCE = settings.BASE_DIR / "data" / "dairy"
 RESULT_PATH = SOURCE / "dairy_product_results.json"
-AS_OF = date(2023, 1, 1)
+# Day after the aligned evaluation end (product 5 / common window ends 2022-10-05).
+AS_OF = date(2022, 10, 6)
 
 CATALOG = (
     {"code": 1, "sku": "DY_PLAIN", "name": "Plain yogurt", "category": "Dairy"},

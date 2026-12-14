@@ -1,18 +1,18 @@
 {% load humanize %}
 <section class="board">
   {% if shop == "walmart" %}
-    <p class="crumb">Tools <span>›</span> Walmart</p>
+    <p class="crumb">Catalogues <span>›</span> Walmart</p>
   {% elif shop == "dairy" %}
-    <p class="crumb">Tools <span>›</span> Dairy</p>
+    <p class="crumb">Catalogues <span>›</span> Dairy</p>
   {% elif shop == "bakery" %}
-    <p class="crumb">Tools <span>›</span> Bakery</p>
+    <p class="crumb">Catalogues <span>›</span> Bakery</p>
   {% elif shop == "pharmacy" %}
-    <p class="crumb">Tools <span>›</span> Pharmacy</p>
+    <p class="crumb">Catalogues <span>›</span> Pharmacy</p>
   {% elif shop == "real" %}
     <p class="crumb">Tools <span>›</span> Real data</p>
     <p class="source-note">Real bottle sales reported by the State of Iowa. Training is one year, 2 Jan 2023 through 2 Jan 2024. The models then guess February 2024, and those days are compared with bottles that were actually sold. January 3–31 was not used. Dollar prices are approximate. Available units are estimated, because this file has shipments, not a shelf count.</p>
   {% else %}
-    <p class="crumb">Tools <span>›</span> Forecasting</p>
+    <p class="crumb">Catalogues <span>›</span> Clothing</p>
   {% endif %}
   {% if expanded %}
     <article class="sheet">
@@ -29,10 +29,12 @@
         {% if tab == "calculation" %}
           <div class="calc">
             {% if sales_only %}
-            <h2>All products</h2>
-            <p class="lede">365 train days → 28 unseen test days{% if eval_test_period %} (test {{ eval_test_period }}){% endif %}. Models scored separately. Chart = <strong>{{ run.chosen_model }}</strong>. Prefer Fair WAPE when a model fails some products. P90 is a buffer benchmark, not expected sales.</p>
-            {% if alignment_note %}<p class="hint">{{ alignment_note }}</p>{% endif %}
-            {% if selection_note %}<p class="hint">{{ selection_note }}</p>{% endif %}
+            <div class="calc-head">
+              <div>
+                <h2>Model comparison</h2>
+                <p class="calc-meta">Train 365 days · test 28 days{% if eval_test_period %} · {{ eval_test_period }}{% endif %} · chart <strong>{{ run.chosen_model }}</strong></p>
+              </div>
+            </div>
             {% if wape_chart.labels %}
             <div class="wape-chart-wrap">
               <canvas id="wapeCompare" height="140"></canvas>
@@ -51,7 +53,7 @@
                     datasets: [{
                       label: "Fair / volume WAPE %",
                       data: payload.values,
-                      backgroundColor: "#2f6fed"
+                      backgroundColor: "#0f766e"
                     }]
                   },
                   options: {
@@ -66,7 +68,7 @@
               })();
             </script>
             {% endif %}
-            <div class="table-wrap">
+            <div class="table-wrap calc-table">
               <table>
                 <thead>
                   <tr>
@@ -82,20 +84,20 @@
                 <tbody>
                   {% for row in ca2_summary %}
                     <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
-                      <td>{{ row.name }}{% if row.name == run.chosen_model %} · chart{% endif %}</td>
+                      <td>{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}</td>
                       <td>{{ row.products_scored }}</td>
-                      <td>{{ row.products_failed }}{% if row.failed_products %} · {{ row.failed_products|join:", " }}{% endif %}</td>
+                      <td title="{% if row.failed_products %}{{ row.failed_products|join:', ' }}{% endif %}">{{ row.products_failed }}</td>
                       <td>{% if row.mean_train_wape == None %}—{% else %}{{ row.mean_train_wape }}%{% endif %}</td>
                       <td>{% if row.volume_weighted_wape == None %}—{% else %}{{ row.volume_weighted_wape }}%{% endif %}</td>
                       <td>{% if row.fair_volume_weighted_wape == None %}—{% else %}{{ row.fair_volume_weighted_wape }}%{% endif %}</td>
-                      <td>{{ row.versus }}</td>
+                      <td class="versus-cell">{{ row.versus }}</td>
                     </tr>
                   {% endfor %}
                 </tbody>
               </table>
             </div>
-            <h2>{{ expanded.product.name }}</h2>
-            <div class="table-wrap">
+            <h2 class="calc-sub">{{ expanded.product.name }}</h2>
+            <div class="table-wrap calc-table">
               <table>
                 <thead>
                   <tr><th>Model</th><th>Train WAPE</th><th>Test MAE</th><th>Test RMSE</th><th>Test WAPE</th><th>Forecast vs sold</th></tr>
@@ -103,12 +105,12 @@
                 <tbody>
                   {% for row in ca2_models %}
                     <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
-                      <td>{{ row.name }}{% if row.name == run.chosen_model %} · chart{% endif %}{% if row.error %} · failed{% endif %}</td>
+                      <td>{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}{% if row.error %} <span class="badge-fail">fail</span>{% endif %}</td>
                       <td>{% if row.train_wape == None %}—{% else %}{{ row.train_wape }}%{% endif %}</td>
                       <td>{% if row.mae == None %}—{% else %}{{ row.mae|floatformat:2 }}{% endif %}</td>
                       <td>{% if row.rmse == None %}—{% else %}{{ row.rmse|floatformat:2 }}{% endif %}</td>
                       <td>{% if row.wape == None %}—{% else %}{{ row.wape }}%{% endif %}</td>
-                      <td>{% if row.error %}{{ row.error|truncatechars:60 }}{% else %}{{ row.versus }}{% endif %}</td>
+                      <td class="versus-cell">{% if row.error %}{{ row.error|truncatechars:60 }}{% else %}{{ row.versus }}{% endif %}</td>
                     </tr>
                   {% endfor %}
                 </tbody>
