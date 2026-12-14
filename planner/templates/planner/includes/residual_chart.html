@@ -2,7 +2,6 @@
 <div class="residual-block">
   <div class="residual-head">
     <h3>Residuals · test window</h3>
-    <p>Actual − predicted (units). Above zero = underprediction that day; below zero = overprediction.</p>
   </div>
   <div class="chart-wrap residual-wrap">
     <canvas id="residual-chart" height="88"></canvas>
@@ -29,9 +28,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-          },
+          plugins: { legend: { display: false } },
           scales: {
             y: {
               grid: { color: "#f0f1f3" },

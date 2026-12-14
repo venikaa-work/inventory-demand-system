@@ -77,6 +77,7 @@ def _score_panels(product, result_path, item_id_fn):
         "eval_test_period": "",
         "alignment_note": "",
         "wape_chart": {"labels": [], "values": []},
+        "chart_model_choices": [],
     }
     if product is None or not result_path.exists():
         return empty
@@ -126,6 +127,13 @@ def _score_panels(product, result_path, item_id_fn):
                 for row in chart_rows
             ],
         },
+        "chart_model_choices": [
+            row["name"]
+            for row in summary
+            if row.get("volume_weighted_wape") is not None
+            and not row.get("products_failed")
+            and row.get("name") != "90-day P90"
+        ],
     }
 
 
@@ -162,8 +170,8 @@ def _train_length_rows(catalogue):
         "train_length_rows": rows,
         "train_length_winner": block.get("winner") or "",
         "train_length_note": (
-            "Same 28-day test window as above; only the training length changes. "
-            "The chart and Forecast tab still use the 365-day evaluation winner."
+            "Same 28-day test window; only training length changes. "
+            "Default evaluation stays 365 days."
         ),
     }
 
@@ -916,7 +924,7 @@ def load_demo_view(request):
 @login_required
 def run_forecast_view(request):
     if request.method != "POST":
-        return redirect("dashboard")
+        return redirect("dairy")
     try:
         rebuild_forecast(request.user.company)
     except ValueError as exc:
@@ -924,6 +932,57 @@ def run_forecast_view(request):
         return redirect("datasets")
     messages.success(request, "Forecast rebuilt from the latest sales and calendar.")
     return redirect("dashboard")
+
+
+@login_required
+def switch_chart_model(request, catalogue):
+    """Rebuild one catalogue's Forecast chart with a chosen model (does not rewrite eval JSON)."""
+    from django.urls import reverse
+
+    from planner.services.walmart import AS_OF as WALMART_AS_OF
+
+    if request.method != "POST" or catalogue not in SALES_ONLY:
+        return redirect("dairy")
+
+    chosen = (request.POST.get("model") or "").strip()
+    product_pk = request.POST.get("product")
+    tab = request.POST.get("tab") or "forecast"
+    meta = _shop_meta(catalogue)
+
+    def _back():
+        if product_pk:
+            url = reverse(meta["product_url_name"], kwargs={"pk": int(product_pk)})
+            if tab == "calculation":
+                url = f"{url}?tab=calculation"
+            return redirect(url)
+        return redirect(meta["board_url_name"])
+
+    if not chosen:
+        messages.error(request, "Choose a model first.")
+        return _back()
+
+    as_of = {
+        "walmart": WALMART_AS_OF,
+        "dairy": dairy_service.AS_OF,
+        "bakery": bakery_service.AS_OF,
+        "pharmacy": pharmacy_service.AS_OF,
+    }[catalogue]
+
+    try:
+        run = rebuild_forecast(
+            request.user.company, today=as_of, catalogue=catalogue, force_chosen=chosen
+        )
+    except ValueError as exc:
+        messages.error(request, str(exc))
+        return _back()
+
+    if catalogue == "pharmacy":
+        payload = json.loads(pharmacy_service.RESULT_PATH.read_text())
+        series_by_code = pharmacy_service._load_all()
+        pharmacy_service._align_holdout_with_evaluation(run, payload, series_by_code, chosen)
+
+    messages.success(request, f"Forecast chart now uses {chosen} for this catalogue.")
+    return _back()
 
 
 def _versus(forecast, sold):

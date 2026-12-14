@@ -10,7 +10,6 @@
     <p class="crumb">Catalogues <span>›</span> Pharmacy</p>
   {% elif shop == "real" %}
     <p class="crumb">Tools <span>›</span> Real data</p>
-    <p class="source-note">Real bottle sales reported by the State of Iowa. Training is one year, 2 Jan 2023 through 2 Jan 2024. The models then guess February 2024, and those days are compared with bottles that were actually sold. January 3–31 was not used. Dollar prices are approximate. Available units are estimated, because this file has shipments, not a shelf count.</p>
   {% else %}
     <p class="crumb">Catalogues <span>›</span> Clothing</p>
   {% endif %}
@@ -32,15 +31,45 @@
             <div class="calc-head">
               <div>
                 <h2>Model comparison</h2>
-                <p class="calc-meta">Train 365 days · test 28 days{% if eval_test_period %} · {{ eval_test_period }}{% endif %} · chart <strong>{{ run.chosen_model }}</strong></p>
+                <p class="calc-meta">Train 365 days · test 28 days{% if eval_test_period %} · {{ eval_test_period }}{% endif %} · chart <strong>{{ run.chosen_model }}</strong>{% if eval_chart_model and eval_chart_model != run.chosen_model %} · locked winner <strong>{{ eval_chart_model }}</strong>{% endif %}</p>
+              </div>
+              {% if chart_model_choices %}
+              <form class="model-switch" method="post" action="{% url 'switch_chart_model' shop %}">
+                {% csrf_token %}
+                <input type="hidden" name="product" value="{{ expanded.product.pk }}">
+                <input type="hidden" name="tab" value="calculation">
+                <label>
+                  <span>Chart model</span>
+                  <select name="model">
+                    {% for name in chart_model_choices %}
+                      <option value="{{ name }}" {% if name == run.chosen_model %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                  </select>
+                </label>
+                <button class="secondary" type="submit">Apply</button>
+              </form>
+              {% endif %}
+            </div>
+
+            <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+            <div class="calc-viz-grid">
+              <div class="calc-viz-pane">
+                <h3 class="calc-pane-title">WAPE by model</h3>
+                {% if wape_chart.labels %}
+                <div class="wape-chart-wrap">
+                  <canvas id="wapeCompare" height="160"></canvas>
+                </div>
+                {{ wape_chart|json_script:"wape-chart-data" }}
+                {% else %}
+                <p class="hint quiet">No catalogue WAPE chart for this shop.</p>
+                {% endif %}
+              </div>
+              <div class="calc-viz-pane">
+                <h3 class="calc-pane-title">Residuals · {{ expanded.product.name }}</h3>
+                {% include "planner/includes/residual_chart.html" with residuals=expanded.holdout_residuals %}
               </div>
             </div>
             {% if wape_chart.labels %}
-            <div class="wape-chart-wrap">
-              <canvas id="wapeCompare" height="140"></canvas>
-            </div>
-            {{ wape_chart|json_script:"wape-chart-data" }}
-            <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
             <script>
               (function () {
                 const payload = JSON.parse(document.getElementById("wape-chart-data").textContent);
@@ -51,13 +80,14 @@
                   data: {
                     labels: payload.labels,
                     datasets: [{
-                      label: "Fair / volume WAPE %",
+                      label: "WAPE %",
                       data: payload.values,
                       backgroundColor: "#2563eb"
                     }]
                   },
                   options: {
                     responsive: true,
+                    maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: {
                       x: { ticks: { maxRotation: 45, minRotation: 30, font: { size: 10 } } },
@@ -68,68 +98,8 @@
               })();
             </script>
             {% endif %}
-            <h2 class="calc-sub">All products in this catalogue</h2>
-            <p class="hint quiet">Forecast and Sold are the sum across every product. Fair WAPE only includes models that scored every product.</p>
-            <div class="table-wrap calc-table">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Model</th>
-                    <th>Train WAPE</th>
-                    <th>Test WAPE</th>
-                    <th>Fair WAPE</th>
-                    <th>Forecast</th>
-                    <th>Sold</th>
-                    <th>Diff</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for row in ca2_summary %}
-                    <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
-                      <td class="model-cell">{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}{% if row.products_failed %} <span class="badge-fail" title="{{ row.failed_products|join:', ' }}">fail {{ row.products_failed }}</span>{% endif %}</td>
-                      <td class="num-cell">{% if row.mean_train_wape == None %}—{% else %}{{ row.mean_train_wape }}%{% endif %}</td>
-                      <td class="num-cell">{% if row.volume_weighted_wape == None %}—{% else %}{{ row.volume_weighted_wape }}%{% endif %}</td>
-                      <td class="num-cell">{% if row.fair_volume_weighted_wape == None %}—{% else %}{{ row.fair_volume_weighted_wape }}%{% endif %}</td>
-                      <td class="num-cell">{% if row.forecast_units == None %}—{% else %}{{ row.forecast_units|intcomma }}{% endif %}</td>
-                      <td class="num-cell">{% if row.sold_units == None %}—{% else %}{{ row.sold_units|intcomma }}{% endif %}</td>
-                      <td class="num-cell">{% if row.diff_units == None %}—{% else %}{{ row.diff_label }}{% endif %}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            {% if train_length_rows %}
-            <h2 class="calc-sub">Training length check</h2>
-            <p class="hint quiet">{{ train_length_note }} Model: <strong>{{ train_length_winner }}</strong>. Shorter windows are a sensitivity test, not a new default.</p>
-            <div class="table-wrap calc-table">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Train days</th>
-                    <th>Test MAE</th>
-                    <th>Test RMSE</th>
-                    <th>Test WAPE</th>
-                    <th>vs 365-day WAPE</th>
-                    <th>Failed</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for row in train_length_rows %}
-                    <tr {% if row.is_default %}class="used"{% endif %}>
-                      <td class="model-cell">{{ row.train_days }}{% if row.is_default %} <span class="badge-chart">default</span>{% endif %}</td>
-                      <td class="num-cell">{% if row.mae == None %}—{% else %}{{ row.mae|floatformat:2 }}{% endif %}</td>
-                      <td class="num-cell">{% if row.rmse == None %}—{% else %}{{ row.rmse|floatformat:2 }}{% endif %}</td>
-                      <td class="num-cell">{% if row.wape == None %}—{% else %}{{ row.wape }}%{% endif %}</td>
-                      <td class="num-cell">{% if row.delta_vs_365 == None %}—{% elif row.delta_vs_365 > 0 %}+{{ row.delta_vs_365 }} pp{% elif row.delta_vs_365 < 0 %}{{ row.delta_vs_365 }} pp{% else %}0 pp{% endif %}</td>
-                      <td class="num-cell">{{ row.failed }}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            {% endif %}
+
             <h2 class="calc-sub">{{ expanded.product.name }} only</h2>
-            <p class="hint quiet">Same models, but Forecast and Sold are for this product alone — so the unit totals are smaller than the catalogue table above.</p>
             <div class="table-wrap calc-table">
               <table>
                 <thead>
@@ -160,9 +130,71 @@
                 </tbody>
               </table>
             </div>
+
+            {% if train_length_rows %}
+            <h2 class="calc-sub">Training length check</h2>
+            <p class="hint quiet">{{ train_length_note }} Model: <strong>{{ train_length_winner }}</strong>.</p>
+            <div class="table-wrap calc-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Train days</th>
+                    <th>Test MAE</th>
+                    <th>Test RMSE</th>
+                    <th>Test WAPE</th>
+                    <th>vs 365-day WAPE</th>
+                    <th>Failed</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in train_length_rows %}
+                    <tr {% if row.is_default %}class="used"{% endif %}>
+                      <td class="model-cell">{{ row.train_days }}{% if row.is_default %} <span class="badge-chart">default</span>{% endif %}</td>
+                      <td class="num-cell">{% if row.mae == None %}—{% else %}{{ row.mae|floatformat:2 }}{% endif %}</td>
+                      <td class="num-cell">{% if row.rmse == None %}—{% else %}{{ row.rmse|floatformat:2 }}{% endif %}</td>
+                      <td class="num-cell">{% if row.wape == None %}—{% else %}{{ row.wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.delta_vs_365 == None %}—{% elif row.delta_vs_365 > 0 %}+{{ row.delta_vs_365 }} pp{% elif row.delta_vs_365 < 0 %}{{ row.delta_vs_365 }} pp{% else %}0 pp{% endif %}</td>
+                      <td class="num-cell">{{ row.failed }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            {% endif %}
+
+            <h2 class="calc-sub">All products in this catalogue</h2>
+            <p class="hint quiet">Combined score across every product in the shop.</p>
+            <div class="table-wrap calc-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>Train WAPE</th>
+                    <th>Test WAPE</th>
+                    <th>Fair WAPE</th>
+                    <th>Forecast</th>
+                    <th>Sold</th>
+                    <th>Diff</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in ca2_summary %}
+                    <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
+                      <td class="model-cell">{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}{% if row.products_failed %} <span class="badge-fail" title="{{ row.failed_products|join:', ' }}">fail {{ row.products_failed }}</span>{% endif %}</td>
+                      <td class="num-cell">{% if row.mean_train_wape == None %}—{% else %}{{ row.mean_train_wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.volume_weighted_wape == None %}—{% else %}{{ row.volume_weighted_wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.fair_volume_weighted_wape == None %}—{% else %}{{ row.fair_volume_weighted_wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.forecast_units == None %}—{% else %}{{ row.forecast_units|intcomma }}{% endif %}</td>
+                      <td class="num-cell">{% if row.sold_units == None %}—{% else %}{{ row.sold_units|intcomma }}{% endif %}</td>
+                      <td class="num-cell">{% if row.diff_units == None %}—{% else %}{{ row.diff_label }}{% endif %}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
             {% else %}
             <h2>Hidden 28 days</h2>
-            <p>Same chronological holdout for every model. Sold {{ clothing_sold|default:"635" }} units. 90-day P90 is the production-style fallback: the 90th percentile of the last 90 training days, held flat over the test window.</p>
+            <p>Same chronological holdout for every model. Sold {{ clothing_sold|default:"635" }} units.</p>
             <div class="table-wrap">
               <table>
                 <thead>
@@ -177,60 +209,6 @@
                 </tbody>
               </table>
             </div>
-            {% endif %}
-            {% if shop == "real" and run.comparison.actual %}
-              <h2>February 2024, predicted against what sold</h2>
-              <p>Trained through {{ run.comparison.trained_through }}. Each model then guessed {{ run.comparison.start }} to {{ run.comparison.end }}. These eight products sold <strong>{{ run.comparison.actual|intcomma }}</strong> bottles that month. The day-by-day rows add the eight products together.</p>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>Model</th><th>Guessed</th><th>Sold</th><th>Difference</th><th>Daily miss</th></tr></thead>
-                  <tbody>
-                    {% for row in run.comparison.models %}
-                      <tr>
-                        <td>{{ row.name }}{% if row.closest %} · closest on the month{% endif %}</td>
-                        <td>{{ row.guessed|intcomma }}</td>
-                        <td>{{ run.comparison.actual|intcomma }}</td>
-                        <td>{{ row.gap }}</td>
-                        <td>{{ row.mape }}%</td>
-                      </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>Day</th><th>Sold</th><th>Weekday</th><th>Holt-Winters</th><th>Ridge</th><th>XGBoost</th></tr></thead>
-                  <tbody>
-                    {% for row in run.comparison.days %}
-                      <tr>
-                        <td>{{ row.date }}</td>
-                        <td>{{ row.sold|intcomma }}</td>
-                        <td>{{ row.weekday|intcomma }}</td>
-                        <td>{{ row.holt|intcomma }}</td>
-                        <td>{{ row.ridge|intcomma }}</td>
-                        <td>{{ row.xgb|intcomma }}</td>
-                      </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
-              <div class="table-wrap">
-                <table>
-                  <thead><tr><th>Product</th><th>Sold</th><th>Weekday</th><th>Holt-Winters</th><th>Ridge</th><th>XGBoost</th></tr></thead>
-                  <tbody>
-                    {% for row in run.comparison.products %}
-                      <tr>
-                        <td>{{ row.name }}</td>
-                        <td>{{ row.sold|intcomma }}</td>
-                        <td>{{ row.weekday|intcomma }}</td>
-                        <td>{{ row.holt|intcomma }}</td>
-                        <td>{{ row.ridge|intcomma }}</td>
-                        <td>{{ row.xgb|intcomma }}</td>
-                      </tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
             {% endif %}
           </div>
         {% elif tab == "details" and stock_form %}
@@ -263,7 +241,7 @@
                   <div>
                     <p>Difference</p>
                     <strong>{% if expanded.holdout_diff_label == None %}—{% else %}{{ expanded.holdout_diff_label }}{% endif %}</strong>
-                    <span>predicted − actual · whole units</span>
+                    <span>predicted − actual</span>
                   </div>
                 {% else %}
                   <div>
@@ -274,7 +252,7 @@
                   <div>
                     <p>Days left</p>
                     <strong>{% if expanded.days_left != None %}{{ expanded.days_left }}{% else %}30+{% endif %}</strong>
-                    <span>until the {{ expanded.product.on_hand }} on hand run out</span>
+                    <span>until stock runs out</span>
                   </div>
                   <div>
                     <p>Expected sales · 30 days</p>
@@ -285,17 +263,15 @@
               </div>
               {% include "planner/includes/chart.html" %}
               {% if sales_only %}
-                <p class="legend-note"><span class="swatch past"></span> Actual sold <span class="swatch next"></span> Predicted <span class="swatch shade"></span> Test window (28 days). Counts shown as whole units for ordering.</p>
+                <p class="legend-note"><span class="swatch past"></span> Actual sold <span class="swatch next"></span> Predicted <span class="swatch shade"></span> Test window (28 days)</p>
                 <dl class="error-summary">
                   <div><dt>Actual · 28d</dt><dd>{% if expanded.holdout_sold == None %}—{% else %}{{ expanded.holdout_sold|intcomma }}{% endif %}</dd></div>
                   <div><dt>Predicted · 28d</dt><dd>{% if expanded.holdout_forecast == None %}—{% else %}{{ expanded.holdout_forecast|intcomma }}{% endif %}</dd></div>
                   <div><dt>Abs. error</dt><dd>{% if expanded.holdout_abs_error == None %}—{% else %}{{ expanded.holdout_abs_error|intcomma }}{% endif %}</dd></div>
                   <div><dt>WAPE</dt><dd>{% if expanded.holdout_wape == None %}—{% else %}{{ expanded.holdout_wape }}%{% endif %}</dd></div>
                 </dl>
-                {% include "planner/includes/residual_chart.html" with residuals=expanded.holdout_residuals %}
-                <p class="hint quiet">Shaded band is the chronological test window after one year of training. Residuals are Actual − Predicted for those days only. The Plan panel’s forward 30-day figure is a planning sketch after the last sale day.</p>
               {% else %}
-                <p class="legend-note"><span class="swatch past"></span> {% if shop == "real" %}Bottles sold{% else %}Past 90 days{% endif %} <span class="swatch next"></span> {% if shop == "real" %}Predicted{% else %}Next 30 days{% endif %}</p>
+                <p class="legend-note"><span class="swatch past"></span> Past 90 days <span class="swatch next"></span> Next 30 days</p>
               {% endif %}
             </div>
             <aside class="restock restock-sales">
@@ -304,17 +280,30 @@
                   <h2>Plan</h2>
                   <p class="model-chip">{{ run.chosen_model }}</p>
                 </div>
+                {% if chart_model_choices %}
+                <form class="model-switch compact" method="post" action="{% url 'switch_chart_model' shop %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="product" value="{{ expanded.product.pk }}">
+                  <input type="hidden" name="tab" value="forecast">
+                  <label>
+                    <span>Chart model</span>
+                    <select name="model">
+                      {% for name in chart_model_choices %}
+                        <option value="{{ name }}" {% if name == run.chosen_model %}selected{% endif %}>{{ name }}</option>
+                      {% endfor %}
+                    </select>
+                  </label>
+                  <button class="secondary" type="submit">Apply</button>
+                </form>
+                {% endif %}
                 <dl class="plan-facts">
-                  <div><dt>Test actual · 28d</dt><dd>{% if expanded.holdout_sold == None %}—{% else %}{{ expanded.holdout_sold|intcomma }} units{% endif %}</dd></div>
-                  <div><dt>Test predicted · 28d</dt><dd>{% if expanded.holdout_forecast == None %}—{% else %}{{ expanded.holdout_forecast|intcomma }} units{% endif %}</dd></div>
+                  <div><dt>WAPE · 28d</dt><dd>{% if expanded.holdout_wape == None %}—{% else %}{{ expanded.holdout_wape }}%{% endif %}</dd></div>
                   <div><dt>Forward plan · 30d</dt><dd>{{ expanded.expected|intcomma }} units</dd></div>
-                  <div><dt>Sales value</dt><dd>{{ currency }}{{ expanded.potential|floatformat:0|intcomma }}</dd></div>
                   <div><dt>Assumed on hand</dt><dd>{{ inventory.assumed_on_hand|intcomma }} units</dd></div>
                   <div><dt>Lead time</dt><dd>{{ inventory.lead_time_days }}d</dd></div>
-                  <div><dt>Reorder point</dt><dd>{{ inventory.reorder_point|intcomma }} units</dd></div>
                   <div><dt>Suggested order</dt><dd>{{ inventory.reorder_qty|intcomma }} units</dd></div>
                 </dl>
-                <p class="hint quiet">Test actual vs predicted is the verified window. Forward plan is after the file ends (no actual). Assumed on hand ≈ half of that forward plan; safety = {{ inventory.safety_pct }}% of lead demand.</p>
+                <p class="hint quiet">Sales-only file: assumed stock ≈ half of forward plan; safety = {{ inventory.safety_pct }}% of lead demand. Review before buying.</p>
               {% elif expanded.recommendation %}
                 <div class="restock-top">
                   <h2>Plan</h2>
@@ -322,15 +311,11 @@
                 </div>
                 <dl class="plan-facts">
                   <div><dt>Expected · 30d</dt><dd>{{ expanded.expected|intcomma }} units</dd></div>
-                  <div><dt>Sales value</dt><dd>{{ currency }}{{ expanded.potential|floatformat:0|intcomma }}</dd></div>
                   <div><dt>On hand</dt><dd>{{ expanded.product.on_hand|intcomma }} units</dd></div>
                   <div><dt>Lead time</dt><dd>{{ expanded.product.lead_time_days }}d</dd></div>
-                  <div><dt>Days left</dt><dd>{% if expanded.days_left != None %}{{ expanded.days_left }}d{% else %}30+{% endif %}</dd></div>
                   <div><dt>Order by</dt><dd>{% if expanded.recommendation.order_qty %}{{ expanded.recommendation.order_by|date:date_fmt }}{% else %}—{% endif %}</dd></div>
                   <div><dt>Suggested order</dt><dd>{{ expanded.recommendation.order_qty|intcomma }} units</dd></div>
-                  <div><dt>Purchase cost</dt><dd>{{ currency }}{{ expanded.recommendation.order_value|floatformat:0|intcomma }}</dd></div>
                 </dl>
-                <p class="hint quiet">Shelf count is real store stock (edit in Details). Sales value ≈ expected units × selling price, not profit.</p>
                 {% if expanded.recommendation.status == "accepted" %}
                   <p class="added">Added to the plan</p>
                 {% elif expanded.recommendation.order_qty %}
@@ -359,6 +344,6 @@
   {% endfor %}
 
   <p class="board-foot">
-    <span>{% if shop == "walmart" %}Walmart · California. Forecast of units sold. Forecasts can be wrong.{% elif shop == "dairy" %}MEVGAL Dairy · Greece. Forecast of units sold. Forecasts can be wrong.{% elif shop == "bakery" %}French Bakery · France. Forecast of units sold. Forecasts can be wrong.{% elif shop == "pharmacy" %}Pharmacy · ATC groups. Forecast of units sold. Forecasts can be wrong.{% else %}Nara Studio · sales and stock from Shopify. Forecasts can be wrong. Please review before buying.{% endif %}</span>
+    <span>{% if shop == "walmart" %}Walmart · California. Forecast of units sold.{% elif shop == "dairy" %}MEVGAL Dairy · Greece. Forecast of units sold.{% elif shop == "bakery" %}French Bakery · France. Forecast of units sold.{% elif shop == "pharmacy" %}Pharmacy · ATC groups. Forecast of units sold.{% else %}Nara Studio · clothing demo. Review before buying.{% endif %}</span>
   </p>
 </section>

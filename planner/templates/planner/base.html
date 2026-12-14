@@ -8,34 +8,28 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'planner/app.css' %}?v=17">
+  <link rel="stylesheet" href="{% static 'planner/app.css' %}?v=18">
 </head>
 <body>
   {% if user.is_authenticated %}
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="{% url 'dashboard' %}">
+      <a class="brand" href="{% url 'dairy' %}">
         <span class="brand-mark">I</span>
         <strong>Inventra</strong>
       </a>
       <p class="nav-label">Catalogues</p>
       <nav>
-        <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" or request.resolver_match.url_name == "product" %}class="active"{% endif %}>Clothing</a>
-        <a href="{% url 'walmart' %}" {% if request.resolver_match.url_name == "walmart" or request.resolver_match.url_name == "walmart_product" or request.resolver_match.url_name == "m5_items" %}class="active"{% endif %}>Walmart</a>
         <a href="{% url 'dairy' %}" {% if request.resolver_match.url_name == "dairy" or request.resolver_match.url_name == "dairy_product" %}class="active"{% endif %}>Dairy</a>
         <a href="{% url 'bakery' %}" {% if request.resolver_match.url_name == "bakery" or request.resolver_match.url_name == "bakery_product" %}class="active"{% endif %}>Bakery</a>
         <a href="{% url 'pharmacy' %}" {% if request.resolver_match.url_name == "pharmacy" or request.resolver_match.url_name == "pharmacy_product" %}class="active"{% endif %}>Pharmacy</a>
+        <a href="{% url 'walmart' %}" {% if request.resolver_match.url_name == "walmart" or request.resolver_match.url_name == "walmart_product" or request.resolver_match.url_name == "m5_items" %}class="active"{% endif %}>Walmart</a>
+        <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == "dashboard" or request.resolver_match.url_name == "product" %}class="active"{% endif %}>Clothing</a>
         <a href="{% url 'datasets' %}" {% if request.resolver_match.url_name == "datasets" %}class="active"{% endif %}>Datasets</a>
       </nav>
       <div class="sidebar-foot">
         <div class="workspace-chip">
-          {% if request.resolver_match.url_name == "walmart" or request.resolver_match.url_name == "walmart_product" or request.resolver_match.url_name == "m5_items" %}
-          <span>W</span>
-          <div>
-            <p>Walmart</p>
-            <small>California · products</small>
-          </div>
-          {% elif request.resolver_match.url_name == "dairy" or request.resolver_match.url_name == "dairy_product" %}
+          {% if request.resolver_match.url_name == "dairy" or request.resolver_match.url_name == "dairy_product" %}
           <span>D</span>
           <div>
             <p>MEVGAL Dairy</p>
@@ -52,6 +46,12 @@
           <div>
             <p>Pharmacy</p>
             <small>ATC groups · products</small>
+          </div>
+          {% elif request.resolver_match.url_name == "walmart" or request.resolver_match.url_name == "walmart_product" or request.resolver_match.url_name == "m5_items" %}
+          <span>W</span>
+          <div>
+            <p>Walmart</p>
+            <small>California · products</small>
           </div>
           {% else %}
           <span>{{ company.name|slice:":1" }}</span>

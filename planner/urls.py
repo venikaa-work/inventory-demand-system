@@ -31,4 +31,9 @@ urlpatterns = [
     path("data/upload/", views.upload_sales, name="upload"),
     path("data/demo/", views.load_demo_view, name="load_demo"),
     path("forecast/run/", views.run_forecast_view, name="run_forecast"),
+    path(
+        "catalogues/<slug:catalogue>/chart-model/",
+        views.switch_chart_model,
+        name="switch_chart_model",
+    ),
 ]
