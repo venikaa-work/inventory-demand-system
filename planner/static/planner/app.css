@@ -348,17 +348,17 @@ input, select {
   text-transform: uppercase;
 }
 .calc-table tbody tr:last-child td { border-bottom: 0; }
-.calc-table th:not(:first-child), .calc-table td:not(:first-child) { text-align: right; }
-.calc-table th:first-child, .calc-table td:first-child { width: 26%; text-align: left; }
-.calc-table th:nth-child(2), .calc-table td:nth-child(2),
-.calc-table th:nth-child(3), .calc-table td:nth-child(3) { width: 9%; }
-.calc-table th:last-child, .calc-table td:last-child { width: 22%; }
-.calc-table .versus-cell {
-  font-size: 0.86rem;
-  color: #475569;
+.calc-table th.model-cell,
+.calc-table td.model-cell,
+.calc-table th:first-child,
+.calc-table td:first-child { width: 24%; text-align: left; }
+.calc-table th:not(:first-child),
+.calc-table td:not(:first-child),
+.calc-table .num-cell {
+  text-align: center;
+}
+.calc-table .num-cell {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .calc-table tbody tr:hover td { background: #f8fafc; }
 .calc-table tr.used td { background: var(--highlight); font-weight: 650; }

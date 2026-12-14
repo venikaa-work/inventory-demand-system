@@ -86,11 +86,11 @@ def _score_panels(product, result_path, item_id_fn):
         return empty
     summary = []
     for row in payload.get("summary", []):
-        summary.append({**row, "versus": _versus(row.get("forecast_total"), row.get("sold"))})
+        summary.append({**row, **_totals(row.get("forecast_total"), row.get("sold"))})
     models = []
     for row in summary:
         block = detail["models"].get(row["name"]) or {}
-        models.append({"name": row["name"], **block, "versus": _versus(block.get("forecast_total"), block.get("sold"))})
+        models.append({"name": row["name"], **block, **_totals(block.get("forecast_total"), block.get("sold"))})
     chart_rows = [
         row
         for row in summary
@@ -766,18 +766,38 @@ def run_forecast_view(request):
 
 
 def _versus(forecast, sold):
-    if forecast is None or sold is None:
+    totals = _totals(forecast, sold)
+    if totals["forecast_units"] is None or totals["sold_units"] is None:
         return "—"
+    return f"{totals['forecast_units']:,} vs {totals['sold_units']:,} ({totals['diff_label']})"
+
+
+def _totals(forecast, sold):
+    """Split forecast / actual / difference for Calculation tables (units)."""
+    if forecast is None or sold is None:
+        return {
+            "forecast_units": None,
+            "sold_units": None,
+            "diff_units": None,
+            "diff_label": "—",
+            "versus": "—",
+        }
     guessed = int(round(float(forecast)))
     actual = int(round(float(sold)))
     gap = guessed - actual
     if gap > 0:
-        signed = f"+{gap}"
+        signed = f"+{gap:,}"
     elif gap < 0:
-        signed = f"−{abs(gap)}"
+        signed = f"−{abs(gap):,}"
     else:
         signed = "0"
-    return f"{guessed:,} vs {actual:,} ({signed})"
+    return {
+        "forecast_units": guessed,
+        "sold_units": actual,
+        "diff_units": gap,
+        "diff_label": signed,
+        "versus": f"{guessed:,} vs {actual:,} ({signed})",
+    }
 
 
 def _inventory_assumptions(plan):

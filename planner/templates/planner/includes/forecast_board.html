@@ -73,24 +73,24 @@
                 <thead>
                   <tr>
                     <th>Model</th>
-                    <th title="How many products this model scored successfully">Products OK</th>
-                    <th title="How many products this model failed on">Failed</th>
                     <th>Train WAPE</th>
                     <th>Test WAPE</th>
                     <th>Fair WAPE</th>
-                    <th>Forecast vs sold</th>
+                    <th>Forecast</th>
+                    <th>Sold</th>
+                    <th>Diff</th>
                   </tr>
                 </thead>
                 <tbody>
                   {% for row in ca2_summary %}
                     <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
-                      <td>{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}</td>
-                      <td>{{ row.products_scored }}</td>
-                      <td title="{% if row.failed_products %}{{ row.failed_products|join:', ' }}{% endif %}">{{ row.products_failed }}</td>
-                      <td>{% if row.mean_train_wape == None %}—{% else %}{{ row.mean_train_wape }}%{% endif %}</td>
-                      <td>{% if row.volume_weighted_wape == None %}—{% else %}{{ row.volume_weighted_wape }}%{% endif %}</td>
-                      <td>{% if row.fair_volume_weighted_wape == None %}—{% else %}{{ row.fair_volume_weighted_wape }}%{% endif %}</td>
-                      <td class="versus-cell">{{ row.versus }}</td>
+                      <td class="model-cell">{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}{% if row.products_failed %} <span class="badge-fail" title="{{ row.failed_products|join:', ' }}">fail {{ row.products_failed }}</span>{% endif %}</td>
+                      <td class="num-cell">{% if row.mean_train_wape == None %}—{% else %}{{ row.mean_train_wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.volume_weighted_wape == None %}—{% else %}{{ row.volume_weighted_wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.fair_volume_weighted_wape == None %}—{% else %}{{ row.fair_volume_weighted_wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.forecast_units == None %}—{% else %}{{ row.forecast_units|intcomma }}{% endif %}</td>
+                      <td class="num-cell">{% if row.sold_units == None %}—{% else %}{{ row.sold_units|intcomma }}{% endif %}</td>
+                      <td class="num-cell">{% if row.diff_units == None %}—{% else %}{{ row.diff_label }}{% endif %}</td>
                     </tr>
                   {% endfor %}
                 </tbody>
@@ -100,17 +100,28 @@
             <div class="table-wrap calc-table">
               <table>
                 <thead>
-                  <tr><th>Model</th><th>Train WAPE</th><th>Test MAE</th><th>Test RMSE</th><th>Test WAPE</th><th>Forecast vs sold</th></tr>
+                  <tr>
+                    <th>Model</th>
+                    <th>Train WAPE</th>
+                    <th>Test MAE</th>
+                    <th>Test RMSE</th>
+                    <th>Test WAPE</th>
+                    <th>Forecast</th>
+                    <th>Sold</th>
+                    <th>Diff</th>
+                  </tr>
                 </thead>
                 <tbody>
                   {% for row in ca2_models %}
                     <tr {% if row.name == run.chosen_model %}class="used"{% endif %}>
-                      <td>{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}{% if row.error %} <span class="badge-fail">fail</span>{% endif %}</td>
-                      <td>{% if row.train_wape == None %}—{% else %}{{ row.train_wape }}%{% endif %}</td>
-                      <td>{% if row.mae == None %}—{% else %}{{ row.mae|floatformat:2 }}{% endif %}</td>
-                      <td>{% if row.rmse == None %}—{% else %}{{ row.rmse|floatformat:2 }}{% endif %}</td>
-                      <td>{% if row.wape == None %}—{% else %}{{ row.wape }}%{% endif %}</td>
-                      <td class="versus-cell">{% if row.error %}{{ row.error|truncatechars:60 }}{% else %}{{ row.versus }}{% endif %}</td>
+                      <td class="model-cell">{{ row.name }}{% if row.name == run.chosen_model %} <span class="badge-chart">chart</span>{% endif %}{% if row.error %} <span class="badge-fail">fail</span>{% endif %}</td>
+                      <td class="num-cell">{% if row.train_wape == None %}—{% else %}{{ row.train_wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.mae == None %}—{% else %}{{ row.mae|floatformat:2 }}{% endif %}</td>
+                      <td class="num-cell">{% if row.rmse == None %}—{% else %}{{ row.rmse|floatformat:2 }}{% endif %}</td>
+                      <td class="num-cell">{% if row.wape == None %}—{% else %}{{ row.wape }}%{% endif %}</td>
+                      <td class="num-cell">{% if row.error or row.forecast_units == None %}—{% else %}{{ row.forecast_units|intcomma }}{% endif %}</td>
+                      <td class="num-cell">{% if row.error or row.sold_units == None %}—{% else %}{{ row.sold_units|intcomma }}{% endif %}</td>
+                      <td class="num-cell">{% if row.error or row.diff_units == None %}—{% else %}{{ row.diff_label }}{% endif %}</td>
                     </tr>
                   {% endfor %}
                 </tbody>
@@ -209,10 +220,12 @@
                   <div>
                     <p>Sold · last 30 days</p>
                     <strong>{{ expanded.last_30|intcomma }}</strong>
+                    <span>units</span>
                   </div>
                   <div>
                     <p>Expected · next 30 days</p>
                     <strong class="good">{{ expanded.expected|intcomma }}</strong>
+                    <span>units</span>
                   </div>
                   <div>
                     <p>vs previous 30 days</p>
@@ -245,18 +258,17 @@
                   <h2>Plan</h2>
                   <p class="model-chip">{{ run.chosen_model }}</p>
                 </div>
-                <p class="hint quiet">Chart model = evaluation winner. Sales only — no real shelf count.</p>
                 <dl class="plan-facts">
-                  <div><dt>Expected · 30d</dt><dd>{{ expanded.expected|intcomma }}</dd></div>
+                  <div><dt>Expected · 30d</dt><dd>{{ expanded.expected|intcomma }} units</dd></div>
                   <div><dt>Sales value</dt><dd>{{ currency }}{{ expanded.potential|floatformat:0|intcomma }}</dd></div>
-                  <div><dt>Assumed on hand</dt><dd>{{ inventory.assumed_on_hand|intcomma }}</dd></div>
+                  <div><dt>Assumed on hand</dt><dd>{{ inventory.assumed_on_hand|intcomma }} units</dd></div>
                   <div><dt>Lead time</dt><dd>{{ inventory.lead_time_days }}d</dd></div>
-                  <div><dt>Lead demand</dt><dd>{{ inventory.lead_demand|intcomma }}</dd></div>
-                  <div><dt>Safety stock</dt><dd>{{ inventory.safety_stock|intcomma }}</dd></div>
-                  <div><dt>Reorder point</dt><dd>{{ inventory.reorder_point|intcomma }}</dd></div>
-                  <div><dt>Suggested order</dt><dd>{{ inventory.reorder_qty|intcomma }}</dd></div>
+                  <div><dt>Lead demand</dt><dd>{{ inventory.lead_demand|intcomma }} units</dd></div>
+                  <div><dt>Safety stock</dt><dd>{{ inventory.safety_stock|intcomma }} units</dd></div>
+                  <div><dt>Reorder point</dt><dd>{{ inventory.reorder_point|intcomma }} units</dd></div>
+                  <div><dt>Suggested order</dt><dd>{{ inventory.reorder_qty|intcomma }} units</dd></div>
                 </dl>
-                <p class="hint quiet">Assumptions: on hand ≈ half of next-30 expected; safety = {{ inventory.safety_pct }}% of lead demand. Not optimized inventory science.</p>
+                <p class="hint quiet">Assumed on hand ≈ half of next-30 expected units; safety = {{ inventory.safety_pct }}% of lead demand.</p>
               {% elif expanded.recommendation %}
               <div class="restock-top">
                 <h2>Restock plan</h2>
