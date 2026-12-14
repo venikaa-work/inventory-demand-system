@@ -1,0 +1,50 @@
+{% if residuals %}
+<div class="residual-block">
+  <div class="residual-head">
+    <h3>Residuals · test window</h3>
+    <p>Actual − predicted (units). Above zero = underprediction that day; below zero = overprediction.</p>
+  </div>
+  <div class="chart-wrap residual-wrap">
+    <canvas id="residual-chart" height="88"></canvas>
+  </div>
+  {{ residuals|json_script:"residual-data" }}
+  <script>
+    (function () {
+      const rows = JSON.parse(document.getElementById("residual-data").textContent);
+      if (!rows || !rows.length || typeof Chart === "undefined") return;
+      const labels = rows.map((row) => row.label);
+      const values = rows.map((row) => row.residual);
+      const colors = values.map((value) => (value >= 0 ? "rgba(37, 99, 235, 0.75)" : "rgba(15, 23, 42, 0.55)"));
+      new Chart(document.getElementById("residual-chart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Actual − predicted",
+            data: values,
+            backgroundColor: colors,
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+          },
+          scales: {
+            y: {
+              grid: { color: "#f0f1f3" },
+              ticks: { font: { family: "Inter, sans-serif" }, color: "#9aa0a6" },
+            },
+            x: {
+              grid: { display: false },
+              ticks: { maxTicksLimit: 8, font: { family: "Inter, sans-serif", size: 10 }, color: "#9aa0a6" },
+            },
+          },
+        },
+      });
+    })();
+  </script>
+</div>
+{% endif %}

@@ -255,8 +255,15 @@
               </div>
               {% include "planner/includes/chart.html" %}
               {% if sales_only %}
-                <p class="legend-note"><span class="swatch past"></span> Actual sold <span class="swatch next"></span> Predicted on the test window</p>
-                <p class="hint quiet">We train on the year before the test window, then predict those {{ eval_test_period|default:"28" }} days. Those days already happened in the file, so Forecast shows predicted vs actual side by side. The Plan panel’s forward 30-day figure is only a planning sketch after the last sale day.</p>
+                <p class="legend-note"><span class="swatch past"></span> Actual sold <span class="swatch next"></span> Predicted <span class="swatch shade"></span> Test window (28 days)</p>
+                <dl class="error-summary">
+                  <div><dt>Actual · 28d</dt><dd>{% if expanded.holdout_sold == None %}—{% else %}{{ expanded.holdout_sold|intcomma }}{% endif %}</dd></div>
+                  <div><dt>Predicted · 28d</dt><dd>{% if expanded.holdout_forecast == None %}—{% else %}{{ expanded.holdout_forecast|intcomma }}{% endif %}</dd></div>
+                  <div><dt>Abs. error</dt><dd>{% if expanded.holdout_abs_error == None %}—{% else %}{{ expanded.holdout_abs_error|intcomma }}{% endif %}</dd></div>
+                  <div><dt>WAPE</dt><dd>{% if expanded.holdout_wape == None %}—{% else %}{{ expanded.holdout_wape }}%{% endif %}</dd></div>
+                </dl>
+                {% include "planner/includes/residual_chart.html" with residuals=expanded.holdout_residuals %}
+                <p class="hint quiet">Shaded band is the chronological test window after one year of training. Residuals are Actual − Predicted for those days only. The Plan panel’s forward 30-day figure is a planning sketch after the last sale day.</p>
               {% else %}
                 <p class="legend-note"><span class="swatch past"></span> {% if shop == "real" %}Bottles sold{% else %}Past 90 days{% endif %} <span class="swatch next"></span> {% if shop == "real" %}Predicted{% else %}Next 30 days{% endif %}</p>
               {% endif %}

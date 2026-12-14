@@ -155,7 +155,7 @@ Mean train WAPE vs volume-weighted test WAPE (after refresh):
 
 ### 4.2 Dairy (MEVGAL Zenodo)
 - 7 anonymised yogurt-line products (display names are stand-ins).
-- **Aligned evaluation:** train 2021-09-08 → 2022-09-07; test 2022-09-08 → 2022-10-05 (`evaluation_end` driven by product 5’s last sale); `as_of` 2023-01-01 for forward chart.
+- **Aligned evaluation:** train 2021-09-08 → 2022-09-07; test 2022-09-08 → 2022-10-05 (`evaluation_end` driven by product 5’s last sale); `as_of` **2022-10-06** (day after the aligned test end).
 - Best: **Ridge regression 14.72%** volume-weighted test WAPE (all 7 products scored).
 - SARIMA + holiday fails all 7 (calendar regressors have no variation in the training window — not “SARIMA is unsuitable”).
 - Earlier December test window mixed calendars; fixed before reporting shop-level WAPE.
@@ -203,16 +203,18 @@ Clothing (Nara) remains the shop with genuine on-hand / reorder UI.
 
 ---
 
-## 7. What the Forecast graph shows
+## 7. What the Forecast graph shows (sales-only shops)
 
-- Past ~90 days: actual sold (noisy).
-- From `as_of`: forward forecast from the **evaluation winner**.
-- Dairy uses **Ridge regression** (evaluation winner after aligned re-score).
-- Walmart uses **SARIMA + holiday calendar**.
-- Bakery uses **Ridge**.
-- Pharmacy uses **Ridge regression**.
+- Past ~90 training days: **actual sold**.
+- Vertical marker **Test starts**, then a **shaded 28-day test window**.
+- In that window: **actual** (solid blue) and **predicted** (dark dashed) from the **evaluation winner**.
+- Compact error summary under the chart: actual units, predicted units, absolute error, product WAPE.
+- Optional residual bars: **Actual − Predicted** for each of the 28 test days (does not replace the main chart).
+- Plan sidebar still shows a labelled **forward 30-day** planning sketch after the file ends (no actuals there).
 
-Smooth / repeating weekly structure on the forecast segment is normal for expected-demand models.
+Winners (via `evaluation_winner()`, not hard-coded): Walmart → SARIMA + holiday; Dairy / Bakery / Pharmacy → Ridge.
+
+Smooth / repeating weekly structure on the predicted line is normal for expected-demand models; spike-chasing is not the selection objective (volume-weighted WAPE is).
 
 ---
 
@@ -226,6 +228,46 @@ Smooth / repeating weekly structure on the forecast segment is normal for expect
 **30 real series** + 10 synthetic clothing SKUs.  
 
 Appropriate for a minor-project prototype. Do not claim production-scale validation across thousands of SKUs.
+
+---
+
+## 8.1 Dataset comparison · demand patterns (365-day train window)
+
+Averages across products in each catalogue (train segment of the evaluation window).  
+**Weekday range %** = \(100 \times (\max \mathrm{DOW\ mean} - \min \mathrm{DOW\ mean}) / \mathrm{overall\ mean}\).
+
+| Shop | Products | Mean daily demand | Mean SD | Mean CV | Zero-sale days % | Weekday range % |
+|---|---:|---:|---:|---:|---:|---:|
+| Walmart | 9 | 2.89 | — | — | high / mixed intermittent (raw M5 matrix not in workspace for full recompute; test windows show many zero days) | — |
+| Dairy | 7 | 1911.23 | 909.86 | 0.49 | 0.8% | 73.0% |
+| Bakery | 8 | 44.32 | 31.22 | 0.68 | 5.3% | 105.1% |
+| Pharmacy | 6 | 9.06 | 5.00 | 0.59 | 4.1% | 29.7% |
+
+**Reading:** Dairy is dense and high-volume. Bakery has strong weekly seasonality (weekday range >100%). Pharmacy sits between bakery and grocery at ~9 units/day with moderate CV and few zeros — spikes are still hard to hit with a level-focused winner. Walmart remains the intermittent extreme.
+
+### Pharmacy product-level (train)
+
+| ATC group | Mean daily | SD | CV | Zero % | Weekday range % |
+|---|---:|---:|---:|---:|---:|
+| Acetic NSAIDs | 5.29 | 2.83 | 0.53 | 2.2 | 29.1 |
+| Ibuprofen-class | 3.86 | 2.31 | 0.60 | 2.2 | 40.3 |
+| Aspirin-class | 3.06 | 1.96 | 0.64 | 5.5 | 21.4 |
+| Paracetamol-class | 30.16 | 16.10 | 0.53 | 1.9 | 28.9 |
+| Anxiolytics | 8.60 | 4.24 | 0.49 | 1.9 | 41.9 |
+| Antihistamines | 3.36 | 2.60 | 0.77 | 10.7 | 16.5 |
+
+---
+
+## 8.2 Bias check (winner forecasts vs test sold) — no config change
+
+Reported only; **models were not retuned** to remove bias.
+
+| Shop | Winner | Σ forecast − Σ sold | % of sold | Direction |
+|---|---|---:|---:|---|
+| Pharmacy | Ridge | −361.1 | **−20.9%** | Systematic **underprediction**, dominated by Paracetamol-class (−34.1%); other ATC groups within about ±8% |
+| Bakery | Ridge | +949.8 | **+11.4%** | Systematic **overprediction** on most articles; Special bread under (−11%) |
+
+**Pharmacy audit (procedure):** chronological 365+28 split; common test calendar 2019-09-11 → 2019-10-08 for all six ATC groups; missing calendar days filled with 0 before the window; all models scored on the same products/period except SARIMA + holiday (fails all six — no calendar exog). Winner via `evaluation_winner()` = Ridge (vol. WAPE 39.74%, `products_failed=0`), matching Forecast `chart_model` / `force_chosen`.
 
 ---
 

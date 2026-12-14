@@ -170,6 +170,9 @@ def _plan_for(product, run, today):
     expected = 0
     holdout_sold = None
     holdout_forecast = None
+    holdout_residuals = []
+    holdout_abs_error = None
+    holdout_wape = None
     if run:
         expected = round(
             sum(
@@ -181,14 +184,31 @@ def _plan_for(product, run, today):
                 ).values_list("calendar_qty", flat=True)
             )
         )
-        hold_rows = list(
-            run.points.filter(product=product, segment=ForecastPoint.HOLDOUT).values_list(
-                "actual_qty", "calendar_qty"
-            )
+        hold_points = list(
+            run.points.filter(product=product, segment=ForecastPoint.HOLDOUT).order_by("date")
         )
-        if hold_rows:
-            holdout_sold = round(sum(actual or 0 for actual, _ in hold_rows))
-            holdout_forecast = round(sum(pred or 0 for _, pred in hold_rows))
+        if hold_points:
+            holdout_sold = round(sum(point.actual_qty or 0 for point in hold_points))
+            holdout_forecast = round(sum(point.calendar_qty or 0 for point in hold_points))
+            holdout_residuals = []
+            abs_error = 0.0
+            for point in hold_points:
+                actual = float(point.actual_qty or 0)
+                predicted = float(point.calendar_qty or 0)
+                residual = actual - predicted
+                abs_error += abs(residual)
+                holdout_residuals.append(
+                    {
+                        "label": point.date.strftime("%d %b"),
+                        "actual": round(actual, 2),
+                        "predicted": round(predicted, 2),
+                        "residual": round(residual, 2),
+                    }
+                )
+            holdout_abs_error = round(abs_error)
+            holdout_wape = (
+                round(100.0 * abs_error / holdout_sold, 2) if holdout_sold else None
+            )
     holdout_diff = None
     holdout_diff_label = None
     if holdout_sold is not None and holdout_forecast is not None:
@@ -225,6 +245,9 @@ def _plan_for(product, run, today):
         "holdout_forecast": holdout_forecast,
         "holdout_diff": holdout_diff,
         "holdout_diff_label": holdout_diff_label,
+        "holdout_residuals": holdout_residuals,
+        "holdout_abs_error": holdout_abs_error,
+        "holdout_wape": holdout_wape,
         "change": change,
         "days_left": days_left,
         "recommendation": recommendation,
@@ -356,6 +379,8 @@ def _story_chart(product, run, today, sales_only=False):
             chart["markerLabel"] = "Test starts"
             chart["holdoutStart"] = hold_start.isoformat()
             chart["holdoutEnd"] = hold_end.isoformat()
+            chart["shadeTestWindow"] = True
+            chart["shadeLabel"] = "Test window (28 days)"
             return chart
 
     history_start = today - timedelta(days=90)

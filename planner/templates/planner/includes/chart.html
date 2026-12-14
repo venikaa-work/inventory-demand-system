@@ -80,6 +80,22 @@
       },
     });
   }
+  if (payload.mode === "story" && payload.shadeTestWindow && payload.todayIndex != null) {
+    extraPlugins.push({
+      id: "testWindowShade",
+      beforeDatasetsDraw(chart) {
+        const area = chart.chartArea;
+        const xScale = chart.scales.x;
+        const start = xScale.getPixelForValue(payload.todayIndex);
+        const end = xScale.getPixelForValue(payload.labels.length - 1);
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.fillStyle = "rgba(37, 99, 235, 0.08)";
+        ctx.fillRect(start, area.top, Math.max(end - start, 0), area.bottom - area.top);
+        ctx.restore();
+      },
+    });
+  }
   new Chart(document.getElementById("demand-chart"), {
     type: "line",
     data: { labels: payload.labels, datasets: datasets },
