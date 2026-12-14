@@ -168,6 +168,8 @@ def _mean_error(rows, predicted_index):
 def _plan_for(product, run, today):
     horizon = today + timedelta(days=30)
     expected = 0
+    holdout_sold = None
+    holdout_forecast = None
     if run:
         expected = round(
             sum(
@@ -179,6 +181,14 @@ def _plan_for(product, run, today):
                 ).values_list("calendar_qty", flat=True)
             )
         )
+        hold_rows = list(
+            run.points.filter(product=product, segment=ForecastPoint.HOLDOUT).values_list(
+                "actual_qty", "calendar_qty"
+            )
+        )
+        if hold_rows:
+            holdout_sold = round(sum(actual or 0 for actual, _ in hold_rows))
+            holdout_forecast = round(sum(pred or 0 for _, pred in hold_rows))
     last_30 = sum(
         product.sales.filter(date__gte=today - timedelta(days=30), date__lt=today).values_list(
             "quantity", flat=True
@@ -206,6 +216,8 @@ def _plan_for(product, run, today):
         "product": product,
         "expected": expected,
         "last_30": last_30,
+        "holdout_sold": holdout_sold,
+        "holdout_forecast": holdout_forecast,
         "change": change,
         "days_left": days_left,
         "recommendation": recommendation,

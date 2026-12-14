@@ -20,7 +20,10 @@
       <small>next 30 days</small>
     </span>
     <span class="item-stat">
-      {% if row.change != None %}
+      {% if row.holdout_sold != None %}
+        <b>{{ row.holdout_sold|intcomma }} holdout</b>
+        <small>{% if row.holdout_forecast != None %}model {{ row.holdout_forecast|intcomma }}{% else %}actual · 28 days{% endif %}</small>
+      {% elif row.change != None %}
         <b>{% if row.change > 0 %}+{% endif %}{{ row.change }}%</b>
         <small>vs the previous 30 days</small>
       {% endif %}
